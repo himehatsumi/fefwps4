@@ -10,14 +10,6 @@
 typedef int (*AvailDmemFn)(int64_t start, int64_t end, size_t align, int64_t* physOut, size_t* sizeOut);
 typedef int (*AvailFlexFn)(size_t* sizeOut);
 
-uint64_t dm_total() { return (uint64_t)sceKernelGetDirectMemorySize(); }
-
-uint64_t dm_available_largest() {
-    int64_t phys = 0; size_t sz = 0;
-    int rc = ((AvailDmemFn)&sceKernelAvailableDirectMemorySize)(0, (int64_t)dm_total(), FW_DMEM_ALIGN, &phys, &sz);
-    return rc == 0 ? sz : 0;
-}
-
 uint64_t flex_available() {
     size_t sz = 0;
     int rc = ((AvailFlexFn)&sceKernelAvailableFlexibleMemorySize)(&sz);

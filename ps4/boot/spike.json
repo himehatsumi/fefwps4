@@ -1,0 +1,10 @@
+{
+  "title": "Fortune's Weave PS4",
+  "title_id": "FWPS00001",
+  "content_id": "IV0000-FWPS00001_00-FEFWPS4GAME00000",
+  "version": "01.00",
+  "sources": ["*.cpp", "../common/*.cpp"],
+  "include_dirs": [".", "../common"],
+  "defines": [],
+  "libs": ["-lc", "-lkernel", "-lc++", "-lSceVideoOut", "-lScePad", "-lSceUserService"]
+}

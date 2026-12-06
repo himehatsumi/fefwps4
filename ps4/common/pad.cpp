@@ -1,7 +1,7 @@
 // Pad/user-service init adapted from OpenOrbis samples/input/controller.cpp (GPL-3.0).
 #include "pad.h"
-#include "log.h"
-#include "common.h"
+#include "fw_log.h"
+#include "fw_common.h"
 #include <stdio.h>
 #include <string.h>
 #include <orbis/libkernel.h>

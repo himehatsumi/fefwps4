@@ -2,6 +2,7 @@
 #include "common.h"
 #include "log.h"
 #include "screen.h"
+#include "screen_log.h"
 #include "pad.h"
 #include "net_log.h"
 #include <stdio.h>

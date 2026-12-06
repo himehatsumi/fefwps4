@@ -3,8 +3,24 @@
   "title_id": "FWPS00090",
   "content_id": "IV0000-FWPS00090_00-FEFWPS4PROBE0000",
   "version": "01.00",
-  "sources": ["src/*.cpp", "src/*.c"],
-  "include_dirs": ["src"],
+  "sources": [
+    "src/*.cpp",
+    "src/*.c",
+    "../../common/*.cpp"
+  ],
+  "include_dirs": [
+    "src",
+    "../../common"
+  ],
   "defines": [],
-  "libs": ["-lc", "-lkernel", "-lc++", "-lSceVideoOut", "-lScePad", "-lSceUserService", "-lSceAudioOut", "-lSceGnmDriver"]
+  "libs": [
+    "-lc",
+    "-lkernel",
+    "-lc++",
+    "-lSceVideoOut",
+    "-lScePad",
+    "-lSceUserService",
+    "-lSceAudioOut",
+    "-lSceGnmDriver"
+  ]
 }

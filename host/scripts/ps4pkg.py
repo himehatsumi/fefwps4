@@ -8,6 +8,7 @@ Usage: python ps4pkg.py <project_dir> [--out-dir DIR] [-D NAME[=VALUE] ...]
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
 import re
@@ -84,7 +85,7 @@ def run(cmd: list[str], cwd: Path, tool_env: dict[str, str]) -> None:
 
 def expand_sources(project: Path, patterns: list[str]) -> list[Path]:
     """Expand source globs relative to the project directory into a sorted, de-duplicated list."""
-    found = sorted({p for pat in patterns for p in project.glob(pat) if p.is_file()})
+    found = sorted({Path(p).resolve() for pat in patterns for p in glob.glob(str(project / pat), recursive=True) if Path(p).is_file()})
     if not found:
         raise BuildError(f"no sources matched {patterns} in {project}")
     return found
@@ -92,8 +93,15 @@ def expand_sources(project: Path, patterns: list[str]) -> list[Path]:
 
 def object_path(project: Path, src: Path, obj_dir: Path) -> Path:
     """Object file path for a source, flattening its relative directory into the name."""
-    rel = src.relative_to(project).with_suffix(".o")
-    return obj_dir / "__".join(rel.parts)
+    try:
+        rel = src.relative_to(project).with_suffix(".o")
+        return obj_dir / "__".join(rel.parts)
+    except ValueError:  # a shared source outside the project dir (e.g. ../../common/x.cpp)
+        try:
+            rel = src.relative_to(REPO).with_suffix(".o")
+        except ValueError:
+            rel = Path(src.name).with_suffix(".o")
+        return obj_dir / ("ext__" + "__".join(rel.parts))
 
 
 def newest_mtime(paths: list[Path]) -> float:

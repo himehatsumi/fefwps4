@@ -4,6 +4,7 @@ With --pad-mb N the build adds -DPROBE_PAD_MB=N and uses the next title id and a
 big-ELF variant installs beside the normal one (output in out/spikes/<name>-pad<N>/).
 
 Usage: python build_spike.py <name> [--pad-mb N]
+       python build_spike.py --project <dir>   (a project outside ps4/spikes, e.g. ps4/boot; output in out/apps/<dir name>/)
 """
 from __future__ import annotations
 
@@ -33,11 +34,20 @@ def pad_overrides(spec: dict) -> dict:
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("name", help="directory name under ps4/spikes/")
+    ap.add_argument("name", nargs="?", help="directory name under ps4/spikes/")
+    ap.add_argument("--project", type=Path, metavar="DIR", help="build this project directory (relative to the repo root or absolute)")
     ap.add_argument("--pad-mb", type=int, metavar="N", help="build the big-ELF variant padded by N MB")
     args = ap.parse_args(argv)
-    project = REPO / "ps4" / "spikes" / args.name
-    out_name = args.name
+    if bool(args.name) == bool(args.project):
+        ap.error("give either a spike name or --project DIR")
+    if args.project:
+        project = (REPO / args.project).resolve()
+        out_name = project.name
+        out_root = REPO / "out" / "apps"
+    else:
+        project = REPO / "ps4" / "spikes" / args.name
+        out_name = args.name
+        out_root = REPO / "out" / "spikes"
     overrides: dict | None = None
     defines: list[str] = []
     try:
@@ -46,8 +56,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise ps4pkg.BuildError("--pad-mb must be positive")
             overrides = pad_overrides(json.loads((project / "spike.json").read_text(encoding="utf-8")))
             defines = [f"PROBE_PAD_MB={args.pad_mb}"]
-            out_name = f"{args.name}-pad{args.pad_mb}"
-        ps4pkg.build(project, REPO / "out" / "spikes" / out_name, overrides, defines)
+            out_name = f"{out_name}-pad{args.pad_mb}"
+        ps4pkg.build(project, out_root / out_name, overrides, defines)
     except (ps4pkg.BuildError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
