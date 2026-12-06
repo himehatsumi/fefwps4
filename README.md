@@ -13,7 +13,7 @@ own; everything built from it stays on your PC and your PS4. See [LEGAL.md](LEGA
 | | |
 |---|---|
 | Works on the console | The pkg installs and starts, the pre-boot settings screen works, the ~170 MB eboot loads, the game reads its data from `/data/fefwps4` |
-| Built, not yet tested on the console | The memory layer (Win32 virtual memory over PS4 direct memory, pages backed on first touch) |
+| Partly working on the console | The memory layer (Win32 virtual memory over PS4 direct memory, pages backed on first touch): the address layout is reserved and the first game module loads, then the game still crashes (an uncaught C++ exception on a background thread) |
 | Next | Boot the game headless (no graphics) to its title screen; then controller input and audio |
 | Graphics | Plan: **software rendering** first. Mesa's lavapipe (Vulkan on the CPU) under upstream's own Vulkan renderer, if the PS4 lets the app run generated code. A native GPU backend may follow later as a speed-up |
 
