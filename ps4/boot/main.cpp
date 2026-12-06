@@ -12,6 +12,7 @@
 #include <sys/stat.h>
 #include <orbis/libkernel.h>
 #include <orbis/Pad.h>
+#include <orbis/SystemService.h>
 
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
@@ -21,6 +22,12 @@ int main() {
     logf("fefwps4 boot starting");
 
     bool video = screen_init();
+    if (video) {
+        // the system's launch splash (sce_sys/pic0.png) covers the app until it is hidden explicitly
+        screen_clear(rgb(18, 20, 32));
+        screen_flip();
+        logf("hide splash rc=0x%08x", (unsigned)sceSystemServiceHideSplashScreen());
+    }
     pad_init();
 
     Schema schema;

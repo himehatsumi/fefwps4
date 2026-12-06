@@ -6,5 +6,5 @@
   "sources": ["*.cpp", "../common/*.cpp"],
   "include_dirs": [".", "../common"],
   "defines": [],
-  "libs": ["-lc", "-lkernel", "-lc++", "-lSceVideoOut", "-lScePad", "-lSceUserService"]
+  "libs": ["-lc", "-lkernel", "-lc++", "-lSceVideoOut", "-lScePad", "-lSceUserService", "-lSceSystemService"]
 }
