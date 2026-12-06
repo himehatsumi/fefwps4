@@ -1,0 +1,13 @@
+diff --git a/recomp/nxrecomp/program.py b/recomp/nxrecomp/program.py
+index 957771c..aac9c9f 100644
+--- a/recomp/nxrecomp/program.py
++++ b/recomp/nxrecomp/program.py
+@@ -175,7 +175,7 @@ class Env:
+     def section_attr(self, entry):
+         """The section attribute of a function in the hot list (GameConfig.hot_order), else ''."""
+         r = self.hot_rank.get(entry)
+-        return '' if r is None else '__attribute__((section(".text$nxh%05d"))) ' % r
++        return '' if r is None else '__attribute__((section(".text.nxh.%05d"))) ' % r
+ 
+     # ---- words
+     def word(self, addr):
