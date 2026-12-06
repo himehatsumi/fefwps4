@@ -1,0 +1,10 @@
+{
+  "title": "fefwps4 probe",
+  "title_id": "FWPS00090",
+  "content_id": "IV0000-FWPS00090_00-FEFWPS4PROBE0000",
+  "version": "01.00",
+  "sources": ["src/*.cpp", "src/*.c"],
+  "include_dirs": ["src"],
+  "defines": [],
+  "libs": ["-lc", "-lkernel", "-lc++", "-lSceVideoOut", "-lScePad", "-lSceUserService", "-lSceAudioOut", "-lSceGnmDriver"]
+}

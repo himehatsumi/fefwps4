@@ -116,7 +116,7 @@ def compile_command(env: dict, src: Path, obj: Path, spec: dict, project: Path, 
     cxx = src.suffix in {".cpp", ".cc", ".cxx"}
     cmd = [env["clang++"] if cxx else env["clang"], *env["compile_flags"], "-O2"]
     if cxx:
-        cmd.append("-std=c++17")
+        cmd.append("-std=gnu++17")  # OpenOrbis libc++ needs GNU extensions (nanosleep)
     cmd += [f"-I{project / d}" for d in spec.get("include_dirs", [])]
     cmd += [f"-D{d}" for d in [*spec.get("defines", []), *defines]]
     return [*cmd, "-c", "-o", str(obj), str(src)]

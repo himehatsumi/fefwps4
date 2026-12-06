@@ -82,9 +82,9 @@ class BuildPieceTests(unittest.TestCase):
         cmd = ps4pkg.compile_command(env, Path("a.cpp"), Path("a.o"), {"include_dirs": ["src"], "defines": ["X"]},
                                      Path("proj"), ["Y=2"])
         self.assertEqual(cmd[0], "clang++")
-        for flag in ("-O2", "-std=c++17", "-DX", "-DY=2", "-fPIC"):
+        for flag in ("-O2", "-std=gnu++17", "-DX", "-DY=2", "-fPIC"):
             self.assertIn(flag, cmd)
-        self.assertNotIn("-std=c++17", ps4pkg.compile_command(env, Path("a.c"), Path("a.o"), {}, Path("p"), []))
+        self.assertNotIn("-std=gnu++17", ps4pkg.compile_command(env, Path("a.c"), Path("a.o"), {}, Path("p"), []))
 
 
 class IconTests(unittest.TestCase):
