@@ -46,9 +46,8 @@ def main():
     cover = Image.open(a.cover).convert('RGB')
     os.makedirs(a.out, exist_ok=True)
     compose(cover, 512, 512, 512, 0.5, 18).save(os.path.join(a.out, 'icon0.png'), optimize=True)
-    pic = compose(cover, 1920, 1080, 1000, 0.82, 40)
-    for n in ('pic0.png', 'pic1.png'):
-        pic.save(os.path.join(a.out, n), optimize=True)
+    compose(cover, 1920, 1080, 1080, 0.5, 40).save(os.path.join(a.out, 'pic0.png'), optimize=True)     # launch splash: centred
+    compose(cover, 1920, 1080, 1000, 0.82, 40).save(os.path.join(a.out, 'pic1.png'), optimize=True)    # home background: right
     print('wrote icon0.png (512x512), pic0.png and pic1.png (1920x1080) to', a.out)
 
 
