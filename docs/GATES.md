@@ -33,3 +33,19 @@ Pass: stable through boot, title screen and a battle map, with CPU footprint + v
 | GPU submit | Log stops at `BEGIN gpu`: no result written | To redo in probe v2 |
 | Signals | Not reached | To redo in probe v2 |
 | TCP log server | Listening, but the PC's connection timed out | Fix in probe v2; FTP pull works |
+
+### Probe v2: 2026-12-06, PS4 Slim, FW 14.02 (GoldHEN), `ps4/spikes/probe2` (FWPS00091)
+
+Memory-model questions for the runtime port. All five tests completed; nothing hung.
+
+| Test | Result |
+|---|---|
+| Alias: one 64 KiB direct block mapped at 0x60_0000_0000 and 0x78_0000_0000 | **Works**, with CPU-only prot and with GPU bits. Writes through either view are seen through the other. `FIXED\|NO_OVERWRITE` over our own reservation fails (0x8002000c); plain `FIXED` over the reservation succeeds |
+| 4096 separate 16 KiB fixed direct mappings | All 4096 mapped, 7.9 µs per map, 0 readback errors; unmapping one by one 12.8 ms |
+| Thread stacks in direct memory (`pthread_attr_setstack`) | 1 × 8 MiB and 16 × 8 MiB, 6 MiB recursion each: OK, flexible memory unchanged (438 MiB). Default stacks for comparison take 8 MiB each from flexible memory (438 → 310 MiB) |
+| SIGSEGV handler maps direct memory at the faulting 16 KiB page and returns | **Works**: execution resumes and the value is written; `si_addr` is exact. A fresh page reads 0 |
+| `sceKernelMprotect` / `mprotect` on 4 KiB inside a 16 KiB page | Call succeeds, but the whole enclosing 16 KiB page takes the protection (writes 4 KiB before and after also fault). Protection is effectively 16 KiB granular |
+
+- Direct memory: 4608 MiB total, 4574 MiB largest free; flexible 438 MiB at start.
+- The `ucontext` offsets the probe guessed for `mc_rip`/`mc_addr` are wrong (`mc_addr` read 0x246, which looks like rflags). Only crash reports need them; lazy commit needs `si_addr` alone. OpenOrbis ships no ucontext header; find the layout by dumping the raw words of a ucontext from a known fault.
+- Consequences for the runtime: lazy commit through a SIGSEGV handler is viable; heap alias views can double-map the same direct memory; host thread stacks go in direct memory; the Win32 memory shim must track protection per 16 KiB page and apply the most permissive of its four 4 KiB guest pages.

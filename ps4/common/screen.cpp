@@ -17,6 +17,8 @@ static uint32_t* g_fb[2];
 static int g_back = 0;
 static int g_flip_id = 0;
 static bool g_ok = false;
+static off_t g_dmem_off = -1;
+static void* g_fb_mem = nullptr;
 
 bool screen_init() {
     g_video = sceVideoOutOpen(ORBIS_VIDEO_USER_MAIN, ORBIS_VIDEO_OUT_BUS_MAIN, 0, 0);
@@ -28,9 +30,11 @@ bool screen_init() {
     off_t off = 0;
     rc = sceKernelAllocateDirectMemory(0, (off_t)sceKernelGetDirectMemorySize(), FB_ALLOC, 0x200000, 3 /*WC_GARLIC*/, &off);
     if (rc < 0) { logf("framebuffer dmem alloc failed rc=0x%08x", HEX(rc)); return false; }
+    g_dmem_off = off;
     void* mem = nullptr;
     rc = sceKernelMapDirectMemory(&mem, FB_ALLOC, FW_PROT_CPU_GPU_RW, 0, off, 0x200000);
     if (rc < 0) { logf("framebuffer map failed rc=0x%08x", HEX(rc)); return false; }
+    g_fb_mem = mem;
     g_fb[0] = (uint32_t*)mem;
     g_fb[1] = (uint32_t*)((char*)mem + FB_BYTES);
 
@@ -96,4 +100,15 @@ void screen_flip() {
         sceKernelWaitEqueue(g_queue, &ev, 1, &cnt, &to);
     }
     g_back ^= 1;
+}
+
+void screen_shutdown() {
+    if (g_video >= 0) {
+        sceVideoOutClose(g_video);
+        g_video = -1;
+    }
+    if (g_queue) { sceKernelDeleteEqueue(g_queue); g_queue = 0; }
+    if (g_fb_mem) { sceKernelMunmap(g_fb_mem, FB_ALLOC); g_fb_mem = nullptr; }
+    if (g_dmem_off >= 0) { sceKernelReleaseDirectMemory(g_dmem_off, FB_ALLOC); g_dmem_off = -1; }
+    g_ok = false;
 }

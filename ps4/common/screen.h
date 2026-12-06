@@ -13,3 +13,4 @@ void screen_fill_rect(int x, int y, int w, int h, uint32_t color);        // cli
 void screen_text(int x, int y, const char* s, uint32_t color, int scale);
 int screen_text_width(const char* s, int scale);
 void screen_flip();                                                       // present the back buffer (vsync), then swap
+void screen_shutdown();                                                   // close video out and free the framebuffers (the game takes the display over)
