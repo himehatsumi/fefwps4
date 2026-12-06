@@ -193,8 +193,12 @@ def make_sfo(env: dict, spec: dict, stage: Path, tool_env: dict) -> None:
     print("[4/6] param.sfo")
 
 
-def stage_assets(env: dict, spec: dict, project: Path, stage: Path) -> None:
-    """Copy icon, right.sprx and sce_module/*.prx into the staging directory."""
+ART = ("icon0.png", "pic0.png", "pic1.png")
+
+
+def stage_assets(env: dict, spec: dict, project: Path, stage: Path, art_dir: Path | None = None) -> None:
+    """Copy icon, right.sprx and sce_module/*.prx into the staging directory. Files of ART found in art_dir (a local, git-ignored
+    folder, see make_art.py) take precedence over the project's own icon."""
     sample = Path(env["OO_PS4_TOOLCHAIN"]) / "samples" / "hello_world"
     about = stage / "sce_sys" / "about"
     about.mkdir(parents=True, exist_ok=True)
@@ -204,9 +208,15 @@ def stage_assets(env: dict, spec: dict, project: Path, stage: Path) -> None:
     modules.mkdir()
     for prx in sorted((sample / "sce_module").glob("*.prx")):
         shutil.copy2(prx, modules / prx.name)
+    for name in ART:
+        (stage / "sce_sys" / name).unlink(missing_ok=True)
+        if art_dir and (art_dir / name).is_file():
+            shutil.copy2(art_dir / name, stage / "sce_sys" / name)
     own_icon = project / "sce_sys" / "icon0.png"
     icon = stage / "sce_sys" / "icon0.png"
-    if own_icon.exists():
+    if icon.exists():
+        pass
+    elif own_icon.exists():
         shutil.copy2(own_icon, icon)
     else:
         make_icon.write_icon(icon, spec.get("icon_label", spec["title"])[:12])
@@ -220,6 +230,7 @@ def gp4_file_list(stage: Path) -> list[str]:
         "sce_sys/about/right.sprx",
         "sce_sys/param.sfo",
         "sce_sys/icon0.png",
+        *[f"sce_sys/{n}" for n in ART[1:] if (stage / "sce_sys" / n).is_file()],
         *[f"sce_module/{m}" for m in modules],
     ]
 

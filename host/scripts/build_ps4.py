@@ -464,7 +464,7 @@ def cmd_pkg():
         ps4pkg.make_fself(ENV, Path(ELF), stage, te)
         eboot = stage / 'eboot.bin'
         log('eboot.bin: %.1f MiB (%.0f s)' % (eboot.stat().st_size / 1048576, time.time() - t))
-        ps4pkg.stage_assets(ENV, spec, Path(BOOT_DIR), stage)
+        ps4pkg.stage_assets(ENV, spec, Path(BOOT_DIR), stage, Path(ROOT) / 'out' / 'art')   # make_art.py
         ps4pkg.make_sfo(ENV, spec, stage, te)
         pkg_dir = work / 'pkgout'
         pkg_dir.mkdir(exist_ok=True)
