@@ -319,7 +319,9 @@ def run_lld(objs, libs, elf):
     rsp = os.path.join(OUT, 'link.rsp')
     # fefw_fma.c defines fma/fmaf to the game's rounding: it must be defined before any object references them, or lld
     # fetches libc.a's fma.lo first and reports a duplicate symbol
-    objs = sorted(objs, key=lambda o: not o.replace('\\', '/').endswith('/fefw_fma.c.o'))
+    # Same for wchar32.cpp: 4-byte wchar_t versions of musl's wide functions (musl here is built with a 2-byte wchar_t).
+    first = ('/fefw_fma.c.o', '/wchar32.cpp.o')
+    objs = sorted(objs, key=lambda o: not o.replace('\\', '/').endswith(first))
     with open(rsp, 'w') as f:                           # 500+ long paths: past the Windows command-line limit
         for o in objs:
             f.write('"%s"\n' % o.replace('\\', '/'))
