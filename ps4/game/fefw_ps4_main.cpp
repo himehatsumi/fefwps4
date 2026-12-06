@@ -12,8 +12,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <exception>
-#include <filesystem>
-#include <utility>
 #include <string>
 #include <system_error>
 #include <typeinfo>
@@ -34,7 +32,7 @@
 
 // the lifted libraries' module tables (recomp output, out/ps4build/lift/<module>/module_<module>.cpp)
 extern "C" {
-int MultiByteToWideChar(unsigned, unsigned, const char*, int, wchar_t*, int);   // the win32 shim (core.cpp)
+uint64_t nxw_host_heap_bytes(void);                                            // host_heap.cpp
 extern const NxModule nxmod_main, nxmod_sdk, nxmod_subsdk0, nxmod_subsdk1, nxmod_subsdk2, nxmod_rtld;
 extern const uint32_t nxmod_main_abi, nxmod_sdk_abi, nxmod_subsdk0_abi, nxmod_subsdk1_abi, nxmod_subsdk2_abi, nxmod_rtld_abi;
 }
@@ -111,9 +109,10 @@ Paths paths_for(const FefwPs4Options& opt) {
 void log_vm(const char* when) {
     NxwVmStats s;
     nxw_vm_stats(&s);
-    NXLOG_I("vm", "%s: %llu MiB physical used / %llu MiB pool / %.2f GiB reserved (%llu blocks backed, %llu faults, %llu stacks leaked)", when,
+    NXLOG_I("vm", "%s: %llu MiB physical used / %llu MiB pool / %.2f GiB reserved (%llu blocks backed, %llu faults, %llu stacks leaked); host heap %llu MiB", when,
             (unsigned long long)(s.phys_bytes_in_use >> 20), (unsigned long long)(s.pool_bytes >> 20), (double)s.reserved_bytes / (1024.0 * 1024 * 1024),
-            (unsigned long long)s.blocks_backed, (unsigned long long)s.faults_served, (unsigned long long)s.leaked_stacks);
+            (unsigned long long)s.blocks_backed, (unsigned long long)s.faults_served, (unsigned long long)s.leaked_stacks,
+            (unsigned long long)(nxw_host_heap_bytes() >> 20));
 }
 
 // Upstream's terminate handler (crash.cpp) reports "STD::TERMINATE" without saying which exception: name it first, then chain.
@@ -135,38 +134,6 @@ std::terminate_handler g_prev_terminate = nullptr;
     nxrt::log_flush();
     if (g_prev_terminate) g_prev_terminate();
     abort();
-}
-
-// Diagnostic: upstream's romfs setup threw "locale not supported" converting a wide path to UTF-8 (libc++ __narrow_to_utf8<32>).
-// Run the same conversions here and log the code units, to see which step produces data libc++ rejects.
-void wide_path_selftest(const std::string& p) {
-    auto hex = [](const std::wstring& w) {
-        std::string s;
-        char b[16];
-        for (wchar_t c : w) { snprintf(b, sizeof b, "%x ", (unsigned)c); s += b; }
-        return s;
-    };
-    const int n = MultiByteToWideChar(65001, 8, p.data(), (int)p.size(), nullptr, 0);
-    std::wstring w(n > 0 ? (size_t)n : 0, L'\0');
-    const int n2 = n > 0 ? MultiByteToWideChar(65001, 8, p.data(), (int)p.size(), w.data(), n) : 0;
-    NXLOG_I("selftest", "sizeof(wchar_t) %zu; MultiByteToWideChar('%s') -> %d/%d: %s", sizeof(wchar_t), p.c_str(), n, n2, hex(w).c_str());
-    const std::wstring lit = L"/data/x";
-    const std::pair<const char*, const std::wstring*> cases[] = {{"literal", &lit}, {"converted", &w}};
-    for (const auto& [name, ws] : cases) {
-        try {
-            const std::filesystem::path q(*ws);
-            NXLOG_I("selftest", "path(%s wstring) ok: '%s'", name, q.c_str());
-        } catch (const std::exception& e) {
-            NXLOG_E("selftest", "path(%s wstring) threw: %s", name, e.what());
-        }
-    }
-    try {
-        const std::filesystem::path u = std::filesystem::u8path(p);
-        NXLOG_I("selftest", "u8path('%s').wstring() ok: %s", p.c_str(), hex(u.wstring()).c_str());
-    } catch (const std::exception& e) {
-        NXLOG_E("selftest", "u8path().wstring() threw: %s", e.what());
-    }
-    nxrt::log_flush();
 }
 
 int fail(const char* fmt, const char* a = "", const char* b = "") {
@@ -239,7 +206,6 @@ static int run_game(const FefwPs4Options& opt) {
     NXLOG_I("boot", "%s (update %s): exefs '%s', main '%s', romfs '%s'", nxrt::game::info().title, nxrt::game::info().version,
             exefs.c_str(), main_nso.c_str(), romfs.c_str());
     if (!dir_exists(romfs) && !file_exists(romfs)) return fail("RomFS folder '%s' cannot be read", romfs.c_str());
-    wide_path_selftest(romfs);
 
     const bool nvn = nxrt::config_get_bool("boot", "nvn", true);
     if (nvn) nxrt::nvn::install();       // nvnBootstrapLoader and the NVN entry points (logging stubs, no back end)
