@@ -62,11 +62,32 @@ LPVOID CoTaskMemAlloc(SIZE_T n) { return malloc(n); }
 }  // extern "C"
 
 // ---- bcrypt: the one real piece here ---------------------------------------------------------------------------------------------------------
+// getentropy fails on the PS4 (seen on the console: the game's csrng service aborted on it). The console's own generator first
+// (sceRandomGetRandomNumber, at most 64 bytes per call), then getentropy, and as a last resort a time-seeded splitmix64 stream so the
+// game never stops here (it uses these bytes for ids and shuffles, not for real cryptography).
+extern "C" int sceRandomGetRandomNumber(void* buf, size_t size);
 extern "C" NTSTATUS BCryptGenRandom(BCRYPT_ALG_HANDLE, PUCHAR buf, ULONG n, ULONG) {
-    for (ULONG off = 0; off < n;) {                       // getentropy takes at most 256 bytes per call
-        const size_t c = n - off > 256 ? 256 : n - off;
-        if (getentropy(buf + off, c) != 0) return (NTSTATUS)0xC0000001;
+    static bool sce_ok = true, ent_ok = true;
+    ULONG off = 0;
+    while (sce_ok && off < n) {
+        const size_t c = n - off > 64 ? 64 : n - off;
+        if (sceRandomGetRandomNumber(buf + off, c) != 0) { sce_ok = false; break; }
         off += (ULONG)c;
+    }
+    while (ent_ok && off < n) {                           // getentropy takes at most 256 bytes per call
+        const size_t c = n - off > 256 ? 256 : n - off;
+        if (getentropy(buf + off, c) != 0) { ent_ok = false; break; }
+        off += (ULONG)c;
+    }
+    if (off < n) {
+        static uint64_t st = 0;
+        if (!st) st = __builtin_ia32_rdtsc() ^ (uint64_t)(uintptr_t)&st ^ 0x9E3779B97F4A7C15ull;
+        for (; off < n; off++) {
+            uint64_t z = (st += 0x9E3779B97F4A7C15ull);
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+            buf[off] = (UCHAR)(z ^ (z >> 31));
+        }
     }
     return 0;
 }
