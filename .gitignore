@@ -1,0 +1,67 @@
+# ---- Build output and local toolchains -------------------------------------
+/out/
+/build/
+/toolchain/
+/.venv/
+*.o
+*.obj
+*.a
+*.lib
+*.elf
+*.self
+*.prx
+*.sprx
+eboot.bin
+*.pkg
+*.gp4
+*.log
+
+# ---- Anything made from the game dump: never commit ------------------------
+# Raw dumps and containers
+/dump/
+**/exefs/
+**/romfs/
+*.nso
+*.nro
+*.nca
+*.nsp
+*.xci
+*.nup
+*.npdm
+# Lifted C++ and its artifacts
+/lifted/
+**/objcache/
+c_[0-9][0-9][0-9].cpp
+module_*.cpp
+funcs.h
+# Shader, texture and pipeline caches; transcoded movies
+**/shader_cache/
+*.spv
+*.gcnpack
+*.texpack
+*.bc7
+pipeline_cache.bin
+pipeline_keys.bin
+romfs_cache.bin
+programs.bin
+*.preload.pack
+*.mp4
+*.webm
+*.ivf
+# Saves and per-machine settings written by the game
+/save/
+fefw.ini
+controls.ini
+!ps4/boot/defaults/*.ini
+
+# ---- Editors / OS ----------------------------------------------------------
+.vs/
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
+__pycache__/
+
+# ---- Local planning notes (kept untracked) -----------------------------------
+/PLAN.md

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Refuse game data, build output and the wrong author identity (see CLAUDE.md).
+exec python "$(git rev-parse --show-toplevel)/host/scripts/check_staged.py" staged
