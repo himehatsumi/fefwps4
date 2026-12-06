@@ -8,6 +8,7 @@ Pass: stable through boot, title screen and a battle map, with CPU footprint + v
 
 | Date | app_memory_mb | file_cache_mb | Preset / output / fps | Footprint (peak) | Video memory | Result |
 |---|---|---|---|---|---|---|
+| 2026-12-06 | 4096 | 512 | Low: 720p, ratio 0.5, shadows 1024, handheld, reductions on, AO off, textures half + BC1, 30 fps, TAAU | 3.41 GB at the crash | 1.36 GB | **Crash at 28 s** while loading the save: the game's file-cache budget came out negative (logged as 17592186044306 MiB, overridden to 512), then a zstd decompression found its destination buffer too small (30 MB into 38 MB) → guest trap. Too small for the game's fixed budgets |
 | 2026-12-06 | (default, 9 GiB guest) | (default) | user's Ultra-like: ratio 1.0, shadows 8192, 1080p, 60 fps, DLSS | 3.9 GB (4.13 GB) | 7.4 GB | Baseline from the existing install's log, not a test run |
 
 ## Gate B: console probe
