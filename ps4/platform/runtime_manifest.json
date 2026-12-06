@@ -1,0 +1,313 @@
+{
+ "comment": "Disposition per upstream runtime source (first matching glob wins; '*' crosses '/'; paths relative to upstream/). as_is: compiled through the Win32 shim (ps4/platform/win32). replaced/stubbed: upstream file not compiled, ps4/platform/replace/<file> provides the symbols others reference (stubbed = logging/neutral stubs). excluded: not compiled, nothing references it. Entries with a note are the Phase 3 work list. Every file in ps4/platform/win32/*.cpp and ps4/platform/replace/* is compiled as well.",
+ "sources": [
+  {
+   "glob": "runtime/src/gfx/vk_*",
+   "disposition": "excluded",
+   "note": "Vulkan device/renderer/layer filter. Replaced by the GNM back end (ps4/gfx)."
+  },
+  {
+   "glob": "runtime/src/gfx/vma_impl.cpp",
+   "disposition": "excluded",
+   "note": "Vulkan Memory Allocator instantiation."
+  },
+  {
+   "glob": "runtime/src/gfx/overlay.cpp",
+   "disposition": "excluded",
+   "note": "ImGui/Vulkan overlay; the PS4 settings UI is ps4/boot + ps4/gfx/imgui."
+  },
+  {
+   "glob": "runtime/src/gfx/platform.cpp",
+   "disposition": "stubbed",
+   "note": "SDL window/event platform. Only platform::pixel_size is referenced (fefw_res.cpp); Phase 3: video-out size.",
+   "replace": [
+    "ps4/platform/replace/host_services_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "runtime/src/gfx/haptic.cpp",
+   "disposition": "excluded",
+   "note": "SDL haptics; Phase 3 input may map rumble to scePad vibration."
+  },
+  {
+   "glob": "runtime/src/gfx/extras/*",
+   "disposition": "stubbed",
+   "note": "DLSS/FSR/XeSS/framegen/HDR/lowlat (Vulkan). Only extras::hdr_note_layer_luminance and hdr_note_window_hdr are referenced (no-ops).",
+   "replace": [
+    "ps4/platform/replace/host_services_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "runtime/src/media/movie_mf.cpp",
+   "disposition": "stubbed",
+   "note": "Media Foundation movie HLE. install_movie_hle() returns false, movie_stats() empty; the software decoders (movie_vdec.cpp, video_codec.cpp) are compiled. Phase 3: AvPlayer or a CPU decoder path.",
+   "replace": [
+    "ps4/platform/replace/host_services_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "runtime/src/diag/update_check.cpp",
+   "disposition": "excluded",
+   "note": "WinHTTP release check; a PS4 build never asks GitHub."
+  },
+  {
+   "glob": "runtime/src/services/album.cpp",
+   "disposition": "stubbed",
+   "note": "WIC screenshot album (capture service). make_screenshot_app() returns null.",
+   "replace": [
+    "ps4/platform/replace/host_services_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "runtime/src/services/audio_xaudio2.cpp",
+   "disposition": "stubbed",
+   "note": "XAudio2 sink. make_xaudio2_sink() returns null; Phase 3 adds a sceAudioOut AudioSink (ps4/platform).",
+   "replace": [
+    "ps4/platform/replace/host_services_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "runtime/src/services/audio_devices.cpp",
+   "disposition": "stubbed",
+   "note": "WASAPI endpoint listing (COM). default_output_id()/list_output_devices() return empty.",
+   "replace": [
+    "ps4/platform/replace/host_services_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_gpu.cpp",
+   "disposition": "excluded",
+   "note": "Vulkan GPU back end of be::gpu. nvn_gpu_stub.cpp (compiled as_is) implements be::gpu with no GPU until the GNM back end exists."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_gpu_pool.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_astc_gpu.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_gpu_texture.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_replay.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_pipeline.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_gpl.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_cmdq.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_mask_clear.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_present_pass.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_framegen.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_checkpoints.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_prewarm.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/api_dlss_replay.cpp",
+   "disposition": "excluded",
+   "note": "Calls the Vulkan API directly; nothing in the headless core references it. GNM back end (ps4/gfx) replaces it in Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_present.cpp",
+   "disposition": "excluded",
+   "note": "Vulkan present path (Renderer, HDR/framegen/output passes); present is be::gpu::present, implemented by the back end."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_texprep.cpp",
+   "disposition": "excluded",
+   "note": "Texture preparation uploading through gfx::Device buffers; uses __try (fine through the shim) but needs the Vulkan device. Phase 4 GNM texture path."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_residency.cpp",
+   "disposition": "stubbed",
+   "note": "Texture residency demotion (Vulkan buffers). residency_on() is false.",
+   "replace": [
+    "ps4/platform/replace/nvn_backend_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_tex_edit.cpp",
+   "disposition": "stubbed",
+   "note": "Texture pixel-edit hooks (uses __try and gpu::device()). tex_edit_active() is false.",
+   "replace": [
+    "ps4/platform/replace/nvn_backend_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "runtime/src/gfx/scene.cpp",
+   "disposition": "excluded",
+   "note": "Vulkan test scene."
+  },
+  {
+   "glob": "runtime/src/gfx/scene_runner.cpp",
+   "disposition": "excluded",
+   "note": "Standalone SDL+Vulkan scene runner (gfx demo); nothing in the core references it."
+  },
+  {
+   "glob": "runtime/src/gfx/menu_i18n_ui.cpp",
+   "disposition": "excluded",
+   "note": "ImGui menu text helpers."
+  },
+  {
+   "glob": "runtime/src/gfx/pad_diag.cpp",
+   "disposition": "excluded",
+   "note": "SDL/XInput pad diagnostics."
+  },
+  {
+   "glob": "runtime/src/gfx/pad_volume.cpp",
+   "disposition": "excluded",
+   "note": "WASAPI endpoint volume for the pad speaker."
+  },
+  {
+   "glob": "runtime/src/gfx/play/play_types.cpp",
+   "disposition": "stubbed",
+   "note": "Key/pad vocabulary needing SDL scancode tables; the PS4 maps scePad directly. Parsers fail, names empty.",
+   "replace": [
+    "ps4/platform/replace/play_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "runtime/src/gfx/play/play.cpp",
+   "disposition": "excluded",
+   "note": "Play-mode SDL/ImGui/Vulkan glue (window, hooks, F1 overlay); the PS4 game main drives the frame loop. Phase 3 reuses its logic where useful."
+  },
+  {
+   "glob": "runtime/src/gfx/play/play_ui*.cpp",
+   "disposition": "excluded",
+   "note": "ImGui UI of play mode."
+  },
+  {
+   "glob": "runtime/src/gfx/play/play_selftest.cpp",
+   "disposition": "excluded",
+   "note": "SDL self test."
+  },
+  {
+   "glob": "runtime/src/gfx/play/play_vpad.cpp",
+   "disposition": "excluded",
+   "note": "SDL virtual pad (touch/keyboard to pad)."
+  },
+  {
+   "glob": "runtime/games/fefw/fefw_menu.cpp",
+   "disposition": "stubbed",
+   "note": "ImGui F1 settings menu (GamePlay::settings_menu); settings live in the pre-boot settings app.",
+   "replace": [
+    "ps4/platform/replace/host_services_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "runtime/games/fefw/fefw_twprobe.cpp",
+   "disposition": "stubbed",
+   "note": "Title text-box debug probe (uses std::upper_bound on pair<uint64_t, unsigned long long>: an LP64 porting bug upstream; debug only). twprobe_start() is a no-op.",
+   "replace": [
+    "ps4/platform/replace/host_services_stubs.cpp"
+   ]
+  },
+  {
+   "glob": "game-build/fefw/src/fefw_main.cpp",
+   "disposition": "excluded",
+   "note": "fefw.exe main; the PS4 game main (agent B / ps4/boot) replaces it."
+  },
+  {
+   "glob": "game-build/fefw/src/fefw_stub.cpp",
+   "disposition": "excluded",
+   "note": "Release-package link stub for the PC exe."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_gpu_stub.cpp",
+   "disposition": "as_is",
+   "note": "be::gpu with no GPU (unit-test stand-in upstream); the GPU back end of the headless core until Phase 4."
+  },
+  {
+   "glob": "runtime/src/gfx/nvn/nvn_a2b_off.cpp",
+   "disposition": "as_is",
+   "note": "Stand-in ASTC->BC7 transcoder (upstream NXRT_ASTC2BC7=OFF): ASTC textures are not prepared."
+  },
+  {
+   "glob": "runtime/src/testtools/*",
+   "disposition": "as_is",
+   "note": "Test tooling (compiles through the shim, including tt_game.cpp's __try); off unless [test] keys are set. The core calls tt::."
+  },
+  {
+   "glob": "runtime/src/services/audren/*",
+   "disposition": "as_is"
+  },
+  {
+   "glob": "runtime/src/diag/crash.cpp",
+   "disposition": "as_is",
+   "note": "Compiles through the shim; exception filters are stubs. Phase 3 replaces with a signal-based reporter."
+  },
+  {
+   "glob": "runtime/src/kernel/thread.cpp",
+   "disposition": "as_is",
+   "note": "Compiles through the shim (CreateThread on pthread). Phase 3 replaces with scePthread/sched."
+  },
+  {
+   "glob": "runtime/src/kernel/sched.cpp",
+   "disposition": "as_is",
+   "note": "Compiles through the shim; priority/affinity are bookkeeping only. Phase 3 replaces."
+  },
+  {
+   "glob": "runtime/src/mem/memory.cpp",
+   "disposition": "as_is",
+   "note": "Compiles through the shim; VirtualAlloc/Protect are failing stubs, so the guest heap cannot be reserved yet. Phase 3 replaces (memory model)."
+  },
+  {
+   "glob": "runtime/src/mem/write_watch.cpp",
+   "disposition": "as_is",
+   "note": "Compiles through the shim; needs AddVectoredExceptionHandler and VirtualProtect (stubs). Phase 3 replaces."
+  },
+  {
+   "glob": "runtime/src/services/fs_volume.cpp",
+   "disposition": "as_is",
+   "note": "Wide-path filesystem code compiles through the UTF-8 overloads of the W functions."
+  },
+  {
+   "glob": "*",
+   "disposition": "as_is"
+  }
+ ],
+ "additional": [
+  {
+   "replace": "ps4/platform/replace/zstd_compress_stub.c",
+   "disposition": "stubbed",
+   "note": "Compressor half of nxrt_zstd (the vendored zstd is decoder-only); only the shader-pack writer in nvn_shaders.cpp calls it. Fails."
+  }
+ ]
+}

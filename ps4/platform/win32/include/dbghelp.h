@@ -1,0 +1,19 @@
+// dbghelp: only what symbols.cpp uses (name undecoration); the real one is a stub in stubs.cpp.
+#pragma once
+#include <windows.h>
+#define UNDNAME_COMPLETE 0
+#define UNDNAME_NO_MS_KEYWORDS 0x2
+#define UNDNAME_NO_FUNCTION_RETURNS 0x4
+#define UNDNAME_NO_ALLOCATION_MODEL 0x8
+#define UNDNAME_NO_ALLOCATION_LANGUAGE 0x10
+#define UNDNAME_NO_THISTYPE 0x60
+#define UNDNAME_NO_ACCESS_SPECIFIERS 0x80
+#define UNDNAME_NO_THROW_SIGNATURES 0x100
+#define UNDNAME_NO_MEMBER_TYPE 0x200
+#define UNDNAME_NO_RETURN_UDT_MODEL 0x400
+#define UNDNAME_32_BIT_DECODE 0x800
+#define UNDNAME_NAME_ONLY 0x1000
+#define UNDNAME_NO_ARGUMENTS 0x2000
+NXW_EXTERN_C_BEGIN
+DWORD UnDecorateSymbolName(PCSTR name, PSTR out, DWORD max, DWORD flags);
+NXW_EXTERN_C_END
