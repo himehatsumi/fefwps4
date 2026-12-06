@@ -196,7 +196,8 @@ BOOL GetModuleHandleExW(DWORD, LPCWSTR name, HMODULE* out) {
     return name != nullptr || true;
 }
 DWORD GetModuleFileNameA(HMODULE, LPSTR buf, DWORD n) {
-    static const char kExe[] = "/app0/eboot.bin";
+    // a path in the writable data folder: upstream puts files next to the exe (freeze reports, dumps, logs); /app0 is read-only
+    static const char kExe[] = "/data/fefwps4/fefw.elf";
     if (!buf || n == 0) return 0;
     const DWORD l = (DWORD)strlen(kExe);
     const DWORD c = l < n ? l : n - 1;

@@ -7,7 +7,10 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <pthread.h>
+#include <stdlib.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <string>
 
 #include "nxrt/config.h"
@@ -22,6 +25,7 @@
 #include "nxrt/nxmodule.h"
 #include "nxrt/runtime.h"
 #include "fefw/fefw_game.h"
+#include "../platform/win32/vm_api.h"
 
 // the lifted libraries' module tables (recomp output, out/ps4build/lift/<module>/module_<module>.cpp)
 extern "C" {
@@ -97,6 +101,15 @@ Paths paths_for(const FefwPs4Options& opt) {
     return p;
 }
 
+// "vm: 12 MiB physical / 4500 MiB pool / 3.5 GiB reserved" at the three points the guest's memory is interesting.
+void log_vm(const char* when) {
+    NxwVmStats s;
+    nxw_vm_stats(&s);
+    NXLOG_I("vm", "%s: %llu MiB physical used / %llu MiB pool / %.2f GiB reserved (%llu blocks backed, %llu faults, %llu stacks leaked)", when,
+            (unsigned long long)(s.phys_bytes_in_use >> 20), (unsigned long long)(s.pool_bytes >> 20), (double)s.reserved_bytes / (1024.0 * 1024 * 1024),
+            (unsigned long long)s.blocks_backed, (unsigned long long)s.faults_served, (unsigned long long)s.leaked_stacks);
+}
+
 int fail(const char* fmt, const char* a = "", const char* b = "") {
     NXLOG_E("boot", fmt, a, b);
     nxrt::log_flush();
@@ -123,16 +136,30 @@ bool fefw_ps4_preflight(const FefwPs4Options& opt, char* why, int n) {
     return true;
 }
 
-int fefw_ps4_run(const FefwPs4Options& opt) {
+static int run_game(const FefwPs4Options& opt) {
     nxrt_register_game_fefw();          // before anything reads it (nxrt::init, the services)
     const Paths p = paths_for(opt);
 
     nxrt::InitOptions io;
     io.ini_path = file_exists(p.ini) ? p.ini.c_str() : nullptr;
+
+    // PS4 defaults for what the user's ini does not set. nxrt::init reloads the ini (dropping config_set values), so the defaults go in
+    // as environment variables, which config_get_* reads too: read the ini once here to see what it sets.
+    if (chdir(opt.data_dir) != 0) fprintf(stderr, "fefw: chdir(%s) failed\n", opt.data_dir);
+    if (io.ini_path) nxrt::config_load_file(io.ini_path);
+    auto env_default = [](const char* sec, const char* key, const char* val) {
+        if (!nxrt::config_has(sec, key)) setenv(nxrt::config_env_name(sec, key).c_str(), val, 0);
+    };
+    env_default("memory", "heap_section", "0");               // private heap: no section objects on the PS4
+    env_default("memory", "heap_lazy_commit", "false");       // the VM shim backs memory lazily itself
+    const std::string save_default = std::string(opt.data_dir) + "/save";
+    env_default("fs", "save_dir", save_default.c_str());
+
     const std::string logp = std::string(opt.data_dir) + "/fefw.log";
     io.log_path = logp.c_str();
     io.app_build = "fefwps4";
     if (!nxrt::init(io)) return fail("runtime start-up failed (address-space layout)");
+    log_vm("after mem init");
 
     // [fs] overrides in the ini win; else the PS4 locations
     auto fs_path = [&](const char* key, const std::string& def) {
@@ -176,6 +203,8 @@ int fefw_ps4_run(const FefwPs4Options& opt) {
         NXLOG_I("boot", "module %s at 0x%llx (%s)", g.file, (unsigned long long)m->base(), path.c_str());
     }
 
+    log_vm("after modules loaded");
+
     if (nvn) {
         nxrt::module_override_symbol("nvnBootstrapLoader");
         if (const uint64_t def = nxrt::nxmodule_find_export("nvnBootstrapLoader"))
@@ -202,6 +231,7 @@ int fefw_ps4_run(const FefwPs4Options& opt) {
     ctx->x[1] = h;
     ctx->x[30] = 0;
     NXLOG_I("boot", "entering rtld at 0x%llx (x1 = main thread handle 0x%x)", (unsigned long long)entry, h);
+    log_vm("before the entry function");
     nxrt::log_flush();
     nxrt::dispatch_call(ctx, entry);
 
@@ -209,4 +239,44 @@ int fefw_ps4_run(const FefwPs4Options& opt) {
     nxrt::kernel::main_thread_release();
     nxrt::shutdown();
     return static_cast<int>(ctx->x[0] & 0xff);
+}
+
+// The game body runs on its own thread: 128 MiB of lazily backed stack (the console's main thread has far less, and flexible memory could
+// not hold it). The caller waits for it.
+namespace {
+struct RunJob {
+    const FefwPs4Options* opt;
+    int rc;
+};
+void* run_thread(void* p) {
+    nxw_thread_prepare();
+    RunJob* j = static_cast<RunJob*>(p);
+    j->rc = run_game(*j->opt);
+    return nullptr;
+}
+}  // namespace
+
+int fefw_ps4_run(const FefwPs4Options& opt) {
+    nxw_thread_prepare();
+    constexpr size_t kStack = 128u << 20;
+    void* stk = nxw_stack_alloc(kStack);
+    if (!stk) {
+        fprintf(stderr, "fefw: no 128 MiB stack: running on the calling thread\n");
+        return run_game(opt);
+    }
+    RunJob job{&opt, 1};
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    int rc = pthread_attr_setstack(&at, stk, kStack);
+    pthread_t th;
+    if (rc == 0) rc = pthread_create(&th, &at, run_thread, &job);
+    pthread_attr_destroy(&at);
+    if (rc != 0) {
+        fprintf(stderr, "fefw: game thread start failed (%d): running on the calling thread\n", rc);
+        nxw_stack_free(stk);
+        return run_game(opt);
+    }
+    pthread_join(th, nullptr);
+    nxw_stack_free(stk);
+    return job.rc;
 }

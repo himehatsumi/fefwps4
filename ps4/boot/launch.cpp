@@ -8,6 +8,7 @@
 #ifdef FEFWPS4_WITH_GAME
 #include "fefw_ps4.h"      // ps4/game
 #include <stdlib.h>
+#include <unistd.h>
 #endif
 
 #ifdef FEFWPS4_WITH_GAME
@@ -36,7 +37,20 @@ void launch_game() {
     screen_shutdown();
     int rc = fefw_ps4_run(opt);
     logf("launch_game: the game ended with code %d", rc);
-    exit(rc);
+    // Show why instead of exiting: a plain exit() here runs static destructors under the runtime's still-running threads and the
+    // system reports a crash (CE-34878-0) that says nothing. The details are in fefw.log; the PS button closes the app.
+    if (screen_init()) {
+        char line[200];
+        snprintf(line, sizeof line, "The game stopped (code %d). Details: %s/fefw.log", rc, DATA_DIR);
+        for (;;) {
+            screen_clear(rgb(18, 20, 32));
+            screen_text(120, 360, "Game stopped", rgb(255, 120, 90), 5);
+            screen_text(120, 450, line, rgb(225, 228, 240), 2);
+            screen_text(120, 560, "Close the app with the PS button", rgb(110, 170, 255), 3);
+            screen_flip();
+        }
+    }
+    _exit(rc);
 }
 #else
 void launch_game() {

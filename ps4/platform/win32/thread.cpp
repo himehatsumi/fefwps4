@@ -7,6 +7,7 @@
 #include <mutex>
 
 #include "internal.h"
+#include "vm_api.h"
 
 namespace nxw {
 namespace {
@@ -47,6 +48,7 @@ void finish_thread(Thread* t, DWORD code) {
 
 void* thread_main(void* p) {
     Thread* t = static_cast<Thread*>(p);
+    nxw_thread_prepare();              // an alternate signal stack, so a fault on this lazily backed stack can be handled
     t_self = t;
     t_tid = t->tid;
     pthread_mutex_lock(&t->mu);
@@ -54,6 +56,10 @@ void* thread_main(void* p) {
     pthread_mutex_unlock(&t->mu);
     const DWORD code = t->fn(t->arg);
     finish_thread(t, code);
+    // The stack (VirtualAlloc'd in CreateThread) is NOT freed: this thread is still running on it here and again in ExitThread/pthread
+    // teardown, and the Thread object (detached) has no later point that is known to be after the last use. Reserved address space is
+    // cheap; the backed blocks are what count, and nxw_vm_stats() reports the number of leaked stacks.
+    nxw_stack_leaked();
     release(t);                                                          // the thread's own reference
     return nullptr;
 }
@@ -107,12 +113,20 @@ HANDLE CreateThread(LPSECURITY_ATTRIBUTES, SIZE_T stack, LPTHREAD_START_ROUTINE 
         std::lock_guard<std::mutex> lk(g_reg_mu);
         g_registry[t->tid] = t;
     }
-    pthread_attr_t attr;
-    pthread_attr_init(&attr);
-    pthread_attr_setstacksize(&attr, stack >= 65536 ? stack : (1u << 20));
-    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);        // lifetime is the Thread object's, not a join
-    const int rc = pthread_create(&t->th, &attr, thread_main, t);
-    pthread_attr_destroy(&attr);
+    // The stack comes from the VM tracker, lazily backed (the 64 MiB host stacks upstream asks for would not fit in flexible memory):
+    // the requested size (reservation or not; 1 MiB when 0) above a 16 KiB no-access guard block.
+    const size_t want = stack ? stack : (size_t)1 << 20;
+    void* stk = nxw_stack_alloc(want);
+    int rc = stk ? 0 : ENOMEM;
+    if (stk) {
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        rc = pthread_attr_setstack(&attr, stk, (want < 65536 ? 65536 : (want + 16383) & ~(size_t)16383));
+        pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);    // lifetime is the Thread object's, not a join
+        if (rc == 0) rc = pthread_create(&t->th, &attr, thread_main, t);
+        pthread_attr_destroy(&attr);
+        if (rc != 0) nxw_stack_free(stk);                                // no thread ever ran on it
+    }
     if (rc != 0) {
         {
             std::lock_guard<std::mutex> lk(g_reg_mu);
