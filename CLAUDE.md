@@ -5,7 +5,8 @@ The full working plan is `PLAN.md` at the repo root: local only, git-ignored, ne
 and gates in order and keep it up to date as decisions change. `docs/ARCHITECTURE.md` is the tracked summary; measured results go
 in `docs/GATES.md`.
 
-Current position: Phase 0 (repo and toolchain). Next: Gate A (PC memory test, ask before each run) and Gate B (probe pkg).
+Current position: paused after Gate A and Gate B (both accepted). The "Status" section at the top of `PLAN.md` says what is done,
+what is uncommitted, and the next step (Phase 1 settings app and Phase 2a lift/compile, in parallel). Don't resume until the user says so.
 
 ## Commits: identity (mandatory)
 
