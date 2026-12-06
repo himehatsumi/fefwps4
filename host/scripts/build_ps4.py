@@ -452,6 +452,9 @@ def cmd_pkg():
     if not os.path.isfile(ELF):
         sys.exit('pkg: %s missing (run link first)' % ELF)
     spec = json.load(open(os.path.join(BOOT_DIR, 'spike.json'), encoding='utf-8'))
+    dev = os.path.join(ROOT, 'host', 'device.json')
+    if os.path.exists(dev):                      # local home-screen title, e.g. the game's own name (git-ignored, like out/art)
+        spec['title'] = json.load(open(dev, encoding='utf-8')).get('pkg_title') or spec['title']
     ps4pkg.validate_spec(spec)
     te = tool_env()
     stage = Path(OUT) / 'stage'
