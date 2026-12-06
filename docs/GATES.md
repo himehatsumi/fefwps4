@@ -12,4 +12,22 @@ Pass: stable through boot, title screen and a battle map, with CPU footprint + v
 
 ## Gate B: console probe
 
-Not run yet.
+### Run 1: 2026-12-06, PS4 Slim, FW 14.02 (GoldHEN), probe v01.00 (`cad314b`)
+
+| Topic | Result | What it means for the port |
+|---|---|---|
+| CPU | 8 cores, TSC 1.594 GHz. SSE4.2, POPCNT, AVX, F16C, BMI1, CX16, MOVBE: yes. AVX2, FMA, BMI2: no | `-march=btver2` is right; the `compat` (no FMA) build is required |
+| Cores for the app | Threads can be pinned to cores 0–5; 6 and 7 refuse (0x80020001) | Map the console's 3 guest cores plus helpers onto 6 host cores |
+| Page size | `hw.pagesize` = 16 KiB | Upstream assumes 4 KiB pages: guest protection changes at 4 KiB granularity need care |
+| Direct memory | 4608 MiB total, 4574 MiB free; one 4574 MiB allocation mapped CPU+GPU read/write works | The whole budget (CPU and GPU together) is about **4.5 GiB**, plus 413 MiB flexible memory |
+| Fixed mappings | Reserve and direct-memory map at the exact address work at 0x10, 0x20, 0x40, 0x60, 0x71, 0x75, 0x78, 0x7C, 0x7E and 0x80 `_0000_0000` | **Upstream's address layout can stay as it is**: no module-base changes needed |
+| Above that | 0x100_0000_0000: map fails (0x80020016). 0x800_0000_0000: map call hung (test timed out) | Stay below 0x100_0000_0000 |
+| libc `mmap` MAP_FIXED | Fails everywhere (probe used the wrong flag values) | Use `sceKernelReserveVirtualRange` + `sceKernelMapDirectMemory`, not libc mmap |
+| Thread stacks | Stacks come out of the 413 MiB flexible memory: only 6 threads with 64 MiB stacks fit; a 128 MiB stack fails | Upstream's 64 MiB host stacks per guest thread and the 128 MiB main stack don't fit: use smaller stacks or stacks carved from direct memory (`scePthreadAttrSetstackaddr`) |
+| Storage | `/data` and `/data/fefwps4` writable; `/app0` read-only; `/user/data`, `/download0`, `/temp0` absent; no USB plugged in. 256 MiB: write 84.6 MiB/s (with fsync), read 78.1 MiB/s | Data on `/data/fefwps4/` works |
+| Timing | `sceKernelReadTsc` 30 ns, `sceKernelGetProcessTime` 635 ns, `sceKernelUsleep(1000)` sleeps 1.8 ms on average | Use the TSC for timing; sleeps are coarse |
+| Audio | Main port 48 kHz stereo s16, 187 grains in 1 s, no failures | AudioSink on sceAudioOut works |
+| Pad, video out | Pad opened; 1920x1080 CPU framebuffer flips | Pre-boot settings screen can be CPU-drawn as planned |
+| GPU submit | Log stops at `BEGIN gpu`: no result written | To redo in probe v2 |
+| Signals | Not reached | To redo in probe v2 |
+| TCP log server | Listening, but the PC's connection timed out | Fix in probe v2; FTP pull works |
