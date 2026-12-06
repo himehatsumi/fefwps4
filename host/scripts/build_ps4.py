@@ -249,7 +249,7 @@ AUTOSTUBS_C = os.path.join(OUT, 'autostubs.c')
 GAME_DIR = os.path.join(ROOT, 'ps4', 'game')
 BOOT_DIR = os.path.join(ROOT, 'ps4', 'boot')
 # Sce libraries of the settings app + the game's likely needs; only those present in the toolchain are linked
-SCE_LIBS = ['SceVideoOut', 'ScePad', 'SceUserService', 'SceSystemService', 'SceAudioOut', 'SceSysmodule', 'SceRandom']
+SCE_LIBS = ['SceVideoOut', 'ScePad', 'SceUserService', 'SceSystemService', 'SceAudioOut', 'SceSysmodule']
 
 
 def tool_env():

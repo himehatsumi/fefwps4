@@ -62,21 +62,23 @@ LPVOID CoTaskMemAlloc(SIZE_T n) { return malloc(n); }
 }  // extern "C"
 
 // ---- bcrypt: the one real piece here ---------------------------------------------------------------------------------------------------------
-// getentropy fails on the PS4 (seen on the console: the game's csrng service aborted on it). The console's own generator first
-// (sceRandomGetRandomNumber, at most 64 bytes per call), then getentropy, and as a last resort a time-seeded splitmix64 stream so the
-// game never stops here (it uses these bytes for ids and shuffles, not for real cryptography).
-extern "C" int sceRandomGetRandomNumber(void* buf, size_t size);
+// getentropy fails on the PS4 (seen on the console: the game's csrng service aborted on it), and importing libSceRandom killed the
+// process (the library is not loaded for us). So: getentropy, then the kernel's arc4random through sysctl kern.arandom (FreeBSD,
+// fails cleanly), and as a last resort a time-seeded splitmix64 stream so the game never stops here (it uses these bytes for ids and
+// shuffles, not for real cryptography).
+extern "C" int sysctl(const int* name, unsigned int namelen, void* oldp, size_t* oldlenp, const void* newp, size_t newlen);
 extern "C" NTSTATUS BCryptGenRandom(BCRYPT_ALG_HANDLE, PUCHAR buf, ULONG n, ULONG) {
-    static bool sce_ok = true, ent_ok = true;
+    static bool arnd_ok = true, ent_ok = true;
     ULONG off = 0;
-    while (sce_ok && off < n) {
-        const size_t c = n - off > 64 ? 64 : n - off;
-        if (sceRandomGetRandomNumber(buf + off, c) != 0) { sce_ok = false; break; }
-        off += (ULONG)c;
-    }
     while (ent_ok && off < n) {                           // getentropy takes at most 256 bytes per call
         const size_t c = n - off > 256 ? 256 : n - off;
         if (getentropy(buf + off, c) != 0) { ent_ok = false; break; }
+        off += (ULONG)c;
+    }
+    while (arnd_ok && off < n) {                          // CTL_KERN, KERN_ARND: at most 256 bytes per call
+        const int mib[2] = {1, 37};
+        size_t c = n - off > 256 ? 256 : n - off;
+        if (sysctl(mib, 2, buf + off, &c, nullptr, 0) != 0 || c == 0) { arnd_ok = false; break; }
         off += (ULONG)c;
     }
     if (off < n) {
