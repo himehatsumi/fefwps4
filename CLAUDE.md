@@ -47,6 +47,16 @@ Current position: Phase 0 (repo and toolchain). Next: Gate A (PC memory test, as
 | `tests/` | host-side tests |
 | `out/`, `toolchain/` | git-ignored build output and downloaded tools |
 
+## Delegation (how work is split)
+
+- The main session (Opus) does the research and design: reads upstream, settles interfaces and decisions, and writes a precise
+  task brief (files to create or change, interfaces, constraints, how to test).
+- Implementation goes to **cheaper subagents** (Agent tool with `model: "sonnet"`, or `"haiku"` for mechanical work) given that
+  brief. The main session reviews what they return before committing.
+- **At most 2 subagents running at the same time.**
+- Every brief repeats the mandatory rules above: no game data, read-only user folders, no commits by subagents (the main session
+  commits, as himehatsumi), no AI attribution.
+
 ## Working style
 
 - PS4 code goes in `ps4/`; touch upstream only through small, numbered patches in `patches/upstream/`, one topic each.
