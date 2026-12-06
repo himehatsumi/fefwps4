@@ -92,7 +92,8 @@ Paths paths_for(const FefwPs4Options& opt) {
     p.ini = d + "/fefw.ini";
     p.exefs = d + "/exefs";
     p.main_nso = p.exefs + "/main";    // build_ps4.py lift unpacks main uncompressed
-    p.romfs = d + "/romfs";
+    p.romfs = d + "/romfs";                                      // a loose RomFS folder, or else
+    if (!dir_exists(p.romfs) && file_exists(d + "/fefw.nup")) p.romfs = d + "/fefw.nup";   // one package (host/scripts/pack_nup.py)
     return p;
 }
 
