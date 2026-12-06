@@ -11,7 +11,10 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <exception>
 #include <string>
+#include <system_error>
+#include <typeinfo>
 
 #include "nxrt/config.h"
 #include "nxrt/cpu_info.h"
@@ -110,6 +113,27 @@ void log_vm(const char* when) {
             (unsigned long long)s.blocks_backed, (unsigned long long)s.faults_served, (unsigned long long)s.leaked_stacks);
 }
 
+// Upstream's terminate handler (crash.cpp) reports "STD::TERMINATE" without saying which exception: name it first, then chain.
+std::terminate_handler g_prev_terminate = nullptr;
+[[noreturn]] void on_terminate_named() {
+    if (std::exception_ptr ep = std::current_exception()) {
+        try {
+            std::rethrow_exception(ep);
+        } catch (const std::system_error& e) {
+            NXLOG_E("crash", "uncaught std::system_error: code %d (%s): %s", e.code().value(), e.code().category().name(), e.what());
+        } catch (const std::exception& e) {
+            NXLOG_E("crash", "uncaught %s: %s", typeid(e).name(), e.what());
+        } catch (...) {
+            NXLOG_E("crash", "uncaught exception of a non-std type");
+        }
+    } else {
+        NXLOG_E("crash", "std::terminate with no exception in flight (a noexcept function, or an explicit call)");
+    }
+    nxrt::log_flush();
+    if (g_prev_terminate) g_prev_terminate();
+    abort();
+}
+
 int fail(const char* fmt, const char* a = "", const char* b = "") {
     NXLOG_E("boot", fmt, a, b);
     nxrt::log_flush();
@@ -159,6 +183,7 @@ static int run_game(const FefwPs4Options& opt) {
     io.log_path = logp.c_str();
     io.app_build = "fefwps4";
     if (!nxrt::init(io)) return fail("runtime start-up failed (address-space layout)");
+    g_prev_terminate = std::set_terminate(on_terminate_named);     // after init: crash.cpp installs its own there
     log_vm("after mem init");
 
     // [fs] overrides in the ini win; else the PS4 locations
