@@ -100,6 +100,22 @@ void write_crash_log(const char* why, int sig, const siginfo_t* si, const void* 
         for (int i = 0; i < 64; i += 4)
             o.put("  [%2d] %016llx %016llx %016llx %016llx\n", i, (unsigned long long)q[i], (unsigned long long)q[i + 1],
                   (unsigned long long)q[i + 2], (unsigned long long)q[i + 3]);
+        // FreeBSD amd64 layout (sigset_t 16 bytes, then mcontext_t: onstack, rdi, rsi, rdx, rcx, r8, r9, rax, rbx, rbp, r10..r15,
+        // trapno/fs/gs, addr, flags/es/ds, err, rip, cs, rflags, rsp, ss): rip is qword 22, rsp qword 25. Unconfirmed on the PS4:
+        // check rip against the faulting address above. Words on the stack that point into the eboot's code are marked with their
+        // offset from __text_start (llvm-symbolizer --obj=out/ps4build/fefwps4.elf, offset - 1).
+        const uint64_t rip = q[22], rsp = q[25], text = (uint64_t)__text_start, text_end = text + (256ull << 20);
+        o.put("assumed rip 0x%llx (text+0x%llx), rsp 0x%llx, rbp 0x%llx\n", (unsigned long long)rip, (unsigned long long)(rip - text),
+              (unsigned long long)rsp, (unsigned long long)q[11]);
+        if (rsp && !(rsp & 7)) {
+            const uint64_t* s = (const uint64_t*)rsp;
+            o.put("stack at rsp, 64 qwords:\n");
+            for (int i = 0; i < 64; i++) {
+                const uint64_t v = s[i];
+                if (v >= text && v < text_end) o.put("  [rsp+0x%03x] %016llx  text+0x%llx\n", i * 8, (unsigned long long)v, (unsigned long long)(v - text));
+                else o.put("  [rsp+0x%03x] %016llx\n", i * 8, (unsigned long long)v);
+            }
+        }
     }
     if (o.fd >= 0) {
         fsync(o.fd);
@@ -199,13 +215,13 @@ void on_fault(int sig, siginfo_t* si, void* uc) {
     for (int i = 0, n = l.n; i < n; i++)
         if (l.fn[i] && l.fn[i](&ep) == EXCEPTION_CONTINUE_EXECUTION) return;
 
-    // 3. the unhandled-exception filter (upstream's crash reporter)
+    // 3. crash log first: upstream's crash reporter (the unhandled-exception filter) ends the process and never returns
+    write_crash_log("unhandled access violation", sig, si, uc, addr);
+
+    // 4. the unhandled-exception filter; then the default action when the faulting instruction runs again
     if (LPTOP_LEVEL_EXCEPTION_FILTER f = g_filter.load()) {
         if (f(&ep) == EXCEPTION_CONTINUE_EXECUTION) return;
     }
-
-    // 4. crash log; then the default action when the faulting instruction runs again
-    write_crash_log("unhandled access violation", sig, si, uc, addr);
     restore_default_handlers();
 }
 
