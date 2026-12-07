@@ -1,0 +1,62 @@
+diff --git a/runtime/src/core/dispatch.cpp b/runtime/src/core/dispatch.cpp
+index 9dc1934..2e7ea2b 100644
+--- a/runtime/src/core/dispatch.cpp
++++ b/runtime/src/core/dispatch.cpp
+@@ -9,6 +9,7 @@
+ #include <bit>
+ #include <atomic>
+ #include "nxrt/tl_counts.h"
++#include <cstdlib>
+ #include <cstring>
+ #include <memory>
+ #include <mutex>
+@@ -61,7 +62,9 @@ struct FnCacheEntry {
+     GuestFn fn;
+ };
+ constexpr size_t kFnCache = 1024;
+-thread_local FnCacheEntry t_fn_cache[kFnCache];
++// On the heap, made on a thread's first lookup: static TLS is copied into every thread, and the PS4's libkernel refuses new threads
++// early when the static TLS block is large (36 KiB with this cache inline: about 40 threads in all).
++thread_local FnCacheEntry* t_fn_cache = nullptr;
+ thread_local uint32_t t_fn_epoch = 0;
+ 
+ // Flat table (above): 64 MiB of guest addresses, 64 MiB reserved and committed once; a page stays untouched until an entry is written.
+@@ -342,8 +345,9 @@ void dispatch_call(::Ctx* c, uint64_t addr) {
+             }
+         }
+         const uint32_t ep = g_fn_epoch.load(std::memory_order_acquire);
+-        if (t_fn_epoch != ep) {
+-            std::memset(t_fn_cache, 0, sizeof t_fn_cache);
++        if (t_fn_epoch != ep || !t_fn_cache) [[unlikely]] {
++            if (!t_fn_cache) t_fn_cache = static_cast<FnCacheEntry*>(std::calloc(kFnCache, sizeof(FnCacheEntry)));    // never freed
++            else std::memset(t_fn_cache, 0, kFnCache * sizeof(FnCacheEntry));
+             t_fn_epoch = ep;
+         }
+         FnCacheEntry& e = t_fn_cache[((addr >> 2) ^ (addr >> 12)) & (kFnCache - 1)];
+diff --git a/runtime/src/gfx/nvn/nvn_texture_registry.cpp b/runtime/src/gfx/nvn/nvn_texture_registry.cpp
+index 00cc902..0bd3003 100644
+--- a/runtime/src/gfx/nvn/nvn_texture_registry.cpp
++++ b/runtime/src/gfx/nvn/nvn_texture_registry.cpp
+@@ -2,6 +2,7 @@
+ // Registry of initialized textures by storage range (see nvn_core.h).
+ #include <algorithm>
+ #include <chrono>
++#include <cstdlib>
+ #include <cstring>
+ #include <map>
+ #include <mutex>
+@@ -325,10 +326,11 @@ std::atomic<bool> g_tex_prep_on{false};
+ void textures_note_bound(TexturePool* tp, const uint64_t* handles, int count) {
+     if (!tp || !handles || count <= 0 || !g_tex_prep_on.load(std::memory_order_relaxed) || !gpu::active()) return;
+     thread_local uint64_t t_epoch = 0;
+-    thread_local uint64_t t_seen[2048];
++    thread_local uint64_t* t_seen = nullptr;        // 16 KiB on the heap, not in every thread's static TLS (PS4 thread limit)
+     const uint64_t ep = g_tex_scan_epoch.load(std::memory_order_relaxed);
+-    if (ep != t_epoch) {
+-        std::memset(t_seen, 0, sizeof t_seen);
++    if (ep != t_epoch || !t_seen) {
++        if (!t_seen) t_seen = static_cast<uint64_t*>(std::calloc(2048, sizeof(uint64_t)));    // never freed
++        else std::memset(t_seen, 0, 2048 * sizeof(uint64_t));
+         t_epoch = ep;
+     }
+     std::shared_lock<std::shared_mutex> lk(tp->lock, std::defer_lock);

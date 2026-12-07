@@ -12,7 +12,7 @@ What is compiled is decided by ps4/platform/runtime_manifest.json (one dispositi
   excluded  not compiled; nothing references it
 plus every file in ps4/platform/win32/*.cpp (the shim's implementation) and ps4/platform/replace/*.
 Objects go to the git-ignored out/ps4build/rtobj/ (+ .o.key, the hash of flags + compiler + source + headers). No linking here:
-build_ps4.py imports compile_runtime() and RUNTIME_LINK_FLAGS. Upstream is never modified (no patches are needed so far).
+build_ps4.py imports compile_runtime() and RUNTIME_LINK_FLAGS. Upstream is patched only while build_ps4.py compiles it (patches/upstream, applied and unapplied around compile_runtime).
 Runs under toolchain/py313 like build_ps4.py (re-executes itself).
 """
 import argparse

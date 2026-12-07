@@ -15,8 +15,8 @@ Each stage is resumable: finished modules and up-to-date objects are skipped.
 --error-limit=0, then generates and compiles out/ps4build/autostubs.c (one logging, aborting function per undefined symbol) and links
 again so a loadable ELF exists for measurement. Runtime objects come from ps4_runtime.compile_runtime(jobs) when that module exists.
 
-Upstream is patched (patches/upstream, via apply_patches.py) around the lift only: `lift` applies the patches, lifts, and
-unapplies them again afterwards, so the submodule is clean when the script ends. `verify`/`compile` never touch upstream.
+Upstream is patched (patches/upstream, via apply_patches.py) around the lift and the runtime compile in `link`: both apply the
+patches and unapply them again afterwards, so the submodule is clean when the script ends. `verify`/`compile` never touch upstream.
 The lifter needs toolchain/py313 (unicorn, capstone, zbic, ...): the script re-runs itself under it when started by another Python.
 """
 import argparse
@@ -295,7 +295,11 @@ def runtime_objs(jobs):
         log('link: ps4_runtime.py not found: linking without the runtime (its symbols will be auto-stubbed)')
         return [], []
     t = time.time()
-    objs = [str(o) for o in ps4_runtime.compile_runtime(jobs)]
+    run_patches()               # runtime fixes live in patches/upstream too (e.g. 0002, TLS size): applied for the compile only
+    try:
+        objs = [str(o) for o in ps4_runtime.compile_runtime(jobs)]
+    finally:
+        run_patches('--unapply')
     log('runtime: %d objects (%.0f s)' % (len(objs), time.time() - t))
     return objs, list(getattr(ps4_runtime, 'LIBS', []))
 
