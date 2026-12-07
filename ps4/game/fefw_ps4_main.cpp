@@ -36,6 +36,9 @@ uint64_t nxw_host_heap_bytes(void);                                            /
 extern const NxModule nxmod_main, nxmod_sdk, nxmod_subsdk0, nxmod_subsdk1, nxmod_subsdk2, nxmod_rtld;
 extern const uint32_t nxmod_main_abi, nxmod_sdk_abi, nxmod_subsdk0_abi, nxmod_subsdk1_abi, nxmod_subsdk2_abi, nxmod_rtld_abi;
 }
+namespace nxrt::nvn {
+void register_all_impls();    // runtime/src/gfx/nvn/nvn_register.cpp (declared in the internal nvn_impl.h)
+}
 
 namespace {
 
@@ -208,7 +211,16 @@ static int run_game(const FefwPs4Options& opt) {
     if (!dir_exists(romfs) && !file_exists(romfs)) return fail("RomFS folder '%s' cannot be read", romfs.c_str());
 
     const bool nvn = nxrt::config_get_bool("boot", "nvn", true);
-    if (nvn) nxrt::nvn::install();       // nvnBootstrapLoader and the NVN entry points (logging stubs, no back end)
+    if (nvn) {
+        nxrt::nvn::install();            // nvnBootstrapLoader and the NVN entry points (logging stubs at first)
+        // The NVN front end (builders, pools, textures, command buffers, programs) over be::gpu, which is nvn_gpu_stub (no GPU) for
+        // now. Upstream does this in install_backend after the Vulkan bring-up; with the logging stubs alone every getter returns 0
+        // and the game reads through the zeroed objects (first console crash past the RomFS: nvnMemoryPoolBuilder* -> read of -1).
+        if (nxrt::config_get_bool("boot", "nvn_impls", true)) {
+            nxrt::nvn::register_all_impls();
+            NXLOG_I("boot", "NVN front end registered over the no-GPU back end");
+        }
+    }
     // no play::start: play mode is the PC's SDL/ImGui front end (excluded). The PS4 input source (scePad) comes in Phase 3.
 
     // 1. map, 2. register
