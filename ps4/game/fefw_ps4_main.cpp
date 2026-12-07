@@ -36,6 +36,7 @@
 // the lifted libraries' module tables (recomp output, out/ps4build/lift/<module>/module_<module>.cpp)
 extern "C" {
 uint64_t nxw_host_heap_bytes(void);                                            // host_heap.cpp
+void nxw_sentinel_start(void);                                                 // sentinel.cpp
 int sysctlbyname(const char* name, void* oldp, size_t* oldlenp, const void* newp, size_t newlen);   // libkernel
 extern const NxModule nxmod_main, nxmod_sdk, nxmod_subsdk0, nxmod_subsdk1, nxmod_subsdk2, nxmod_rtld;
 extern const uint32_t nxmod_main_abi, nxmod_sdk_abi, nxmod_subsdk0_abi, nxmod_subsdk1_abi, nxmod_subsdk2_abi, nxmod_rtld_abi;
@@ -241,7 +242,7 @@ void thread_probe_pass(bool own_stacks) {
     }
 }
 void thread_probe() {
-    if (!nxrt::config_get_bool("diag", "thread_probe", true)) return;
+    if (!nxrt::config_get_bool("diag", "thread_probe", false)) return;     // answered: 35 threads at 36 KiB TLS, 400+ at 3.6 KiB
     log_thread_sysctls("before the thread probe");
     thread_probe_pass(true);
     thread_probe_pass(false);
@@ -320,6 +321,7 @@ static int run_game(const FefwPs4Options& opt) {
     if (!nxrt::init(io)) return fail("runtime start-up failed (address-space layout)");
     g_prev_terminate = std::set_terminate(on_terminate_named);     // after init: crash.cpp installs its own there
     log_vm("after mem init");
+    nxw_sentinel_start();               // hang dumps to hang.log when fefw.log stops (sentinel.cpp)
     thread_probe();
 
     // [fs] overrides in the ini win; else the PS4 locations
