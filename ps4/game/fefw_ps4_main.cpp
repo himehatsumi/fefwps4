@@ -10,6 +10,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 #include <exception>
 #include <string>
@@ -35,6 +36,7 @@
 // the lifted libraries' module tables (recomp output, out/ps4build/lift/<module>/module_<module>.cpp)
 extern "C" {
 uint64_t nxw_host_heap_bytes(void);                                            // host_heap.cpp
+int sysctlbyname(const char* name, void* oldp, size_t* oldlenp, const void* newp, size_t newlen);   // libkernel
 extern const NxModule nxmod_main, nxmod_sdk, nxmod_subsdk0, nxmod_subsdk1, nxmod_subsdk2, nxmod_rtld;
 extern const uint32_t nxmod_main_abi, nxmod_sdk_abi, nxmod_subsdk0_abi, nxmod_subsdk1_abi, nxmod_subsdk2_abi, nxmod_rtld_abi;
 }
@@ -137,6 +139,65 @@ void* probe_idle(void* p) {
     pthread_mutex_unlock(&g->mu);
     return nullptr;
 }
+// kern.threads.* if the kernel has them (FreeBSD: max_threads_per_proc, max_threads_hits); -1 when the sysctl is missing
+long sysctl_long(const char* name) {
+    long v = 0;
+    size_t len = sizeof v;
+    if (sysctlbyname(name, &v, &len, nullptr, 0) != 0) return -1;
+    if (len == sizeof(int)) return (long)*reinterpret_cast<int*>(&v);
+    return v;
+}
+void log_thread_sysctls(const char* when) {
+    NXLOG_I("diag", "%s: kern.threads.max_threads_per_proc %ld, kern.threads.max_threads_hits %ld", when,
+            sysctl_long("kern.threads.max_threads_per_proc"), sysctl_long("kern.threads.max_threads_hits"));
+}
+
+// FreeBSD thr_new (455) straight to the kernel, past libkernel's pthread layer. The child touches no TLS and no libc: it calls
+// thr_exit (431) with the state word, which the kernel sets to 1 when the thread is gone.
+struct ThrParam {
+    void (*start_func)(void*);
+    void* arg;
+    char* stack_base;
+    size_t stack_size;
+    char* tls_base;
+    size_t tls_size;
+    long* child_tid;
+    long* parent_tid;
+    int flags;
+    void* rtp;
+    void* spare[3];
+};
+__attribute__((naked)) void raw_thread_exit_now(void*) {
+    __asm__ volatile("movl $431, %eax\n\tsyscall\n1:\n\thlt\n\tjmp 1b\n");     // thr_exit(arg = &state)
+}
+long raw_syscall2(long n, long a1, long a2, bool* failed) {
+    long ret;
+    unsigned char cf;
+    __asm__ volatile("syscall\n\tsetc %1" : "=a"(ret), "=r"(cf) : "a"(n), "D"(a1), "S"(a2) : "rcx", "r11", "memory");
+    *failed = cf != 0;
+    return ret;
+}
+void raw_thr_new_test() {
+    static long state = 0, child_tid = 0, parent_tid = 0;
+    constexpr size_t kStack = 64 * 1024;
+    char* stack = static_cast<char*>(aligned_alloc(16384, kStack));    // kept: freed only if the thread is known to be gone
+    ThrParam p{};
+    p.start_func = raw_thread_exit_now;
+    p.arg = &state;
+    p.stack_base = stack;
+    p.stack_size = kStack;
+    p.child_tid = &child_tid;
+    p.parent_tid = &parent_tid;
+    NXLOG_I("diag", "raw thr_new test: calling the kernel directly (a crash right after this line means direct syscalls are refused)");
+    nxrt::log_flush();
+    bool failed = false;
+    const long r = raw_syscall2(455, (long)&p, (long)sizeof p, &failed);
+    for (int i = 0; i < 100 && !failed && __atomic_load_n(&state, __ATOMIC_ACQUIRE) == 0; i++) usleep(1000);
+    NXLOG_I("diag", "raw thr_new: %s (%ld), child tid %ld, thread %s", failed ? "FAILED errno" : "ok", r, child_tid,
+            failed ? "-" : (__atomic_load_n(&state, __ATOMIC_ACQUIRE) ? "ran and exited" : "did not report back in 100 ms"));
+    if (!failed && state) free(stack);
+}
+
 void thread_probe_pass(bool own_stacks) {
     constexpr int kMax = 400;
     constexpr size_t kStack = 64 * 1024;
@@ -166,6 +227,10 @@ void thread_probe_pass(bool own_stacks) {
     NXLOG_I("diag", "thread probe (%s 64 KiB stacks): %d threads created%s%s (rc %d), flexible free %zu MiB at the peak",
             own_stacks ? "own" : "default", n, n < kMax ? ", then pthread_create failed: " : " (probe limit)",
             n < kMax ? strerror(rc) : "", rc, flex >> 20);
+    if (own_stacks && n < kMax) {               // at the limit, with the probe threads still alive: who enforces it?
+        log_thread_sysctls("at the limit");
+        if (nxrt::config_get_bool("diag", "thread_probe_raw", true)) raw_thr_new_test();
+    }
     pthread_mutex_lock(&g.mu);
     g.go = true;
     pthread_cond_broadcast(&g.cv);
@@ -177,6 +242,7 @@ void thread_probe_pass(bool own_stacks) {
 }
 void thread_probe() {
     if (!nxrt::config_get_bool("diag", "thread_probe", true)) return;
+    log_thread_sysctls("before the thread probe");
     thread_probe_pass(true);
     thread_probe_pass(false);
     nxrt::log_flush();
