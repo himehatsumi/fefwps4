@@ -122,6 +122,66 @@ void log_vm(const char* when) {
             (unsigned long long)(nxw_host_heap_bytes() >> 20), flex >> 20);
 }
 
+// [diag] thread_probe: how many more threads this process may create. The game needs about 65 at once (the PC log reaches guest-143)
+// and the console refused the 27th guest thread with EAGAIN while flexible memory and mmap were fine. Idle threads are started until
+// pthread_create fails (or 400), once with 64 KiB stacks of our own and once with libkernel's default stacks, then released.
+struct ProbeGate {
+    pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+    pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
+    bool go = false;
+};
+void* probe_idle(void* p) {
+    ProbeGate* g = static_cast<ProbeGate*>(p);
+    pthread_mutex_lock(&g->mu);
+    while (!g->go) pthread_cond_wait(&g->cv, &g->mu);
+    pthread_mutex_unlock(&g->mu);
+    return nullptr;
+}
+void thread_probe_pass(bool own_stacks) {
+    constexpr int kMax = 400;
+    constexpr size_t kStack = 64 * 1024;
+    static pthread_t th[kMax];
+    static void* stk[kMax];
+    ProbeGate g;
+    int n = 0, rc = 0;
+    for (; n < kMax; n++) {
+        pthread_attr_t a;
+        pthread_attr_init(&a);
+        stk[n] = nullptr;
+        if (own_stacks) {
+            stk[n] = aligned_alloc(16384, kStack);
+            pthread_attr_setstack(&a, stk[n], kStack);
+        } else {
+            pthread_attr_setstacksize(&a, kStack);
+        }
+        rc = pthread_create(&th[n], &a, probe_idle, &g);
+        pthread_attr_destroy(&a);
+        if (rc != 0) {
+            free(stk[n]);
+            break;
+        }
+    }
+    size_t flex = 0;
+    ((int (*)(size_t*))&sceKernelAvailableFlexibleMemorySize)(&flex);
+    NXLOG_I("diag", "thread probe (%s 64 KiB stacks): %d threads created%s%s (rc %d), flexible free %zu MiB at the peak",
+            own_stacks ? "own" : "default", n, n < kMax ? ", then pthread_create failed: " : " (probe limit)",
+            n < kMax ? strerror(rc) : "", rc, flex >> 20);
+    pthread_mutex_lock(&g.mu);
+    g.go = true;
+    pthread_cond_broadcast(&g.cv);
+    pthread_mutex_unlock(&g.mu);
+    for (int i = 0; i < n; i++) {
+        pthread_join(th[i], nullptr);
+        free(stk[i]);
+    }
+}
+void thread_probe() {
+    if (!nxrt::config_get_bool("diag", "thread_probe", true)) return;
+    thread_probe_pass(true);
+    thread_probe_pass(false);
+    nxrt::log_flush();
+}
+
 // Upstream's terminate handler (crash.cpp) reports "STD::TERMINATE" without saying which exception: name it first, then chain.
 std::terminate_handler g_prev_terminate = nullptr;
 [[noreturn]] void on_terminate_named() {
@@ -194,6 +254,7 @@ static int run_game(const FefwPs4Options& opt) {
     if (!nxrt::init(io)) return fail("runtime start-up failed (address-space layout)");
     g_prev_terminate = std::set_terminate(on_terminate_named);     // after init: crash.cpp installs its own there
     log_vm("after mem init");
+    thread_probe();
 
     // [fs] overrides in the ini win; else the PS4 locations
     auto fs_path = [&](const char* key, const std::string& def) {
