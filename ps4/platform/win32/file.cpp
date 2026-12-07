@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "internal.h"
+#include "vm_api.h"
 
 namespace nxw {
 namespace {
@@ -99,9 +100,13 @@ HANDLE CreateFileW(LPCWSTR p, DWORD a, DWORD s, LPSECURITY_ATTRIBUTES sa, DWORD 
     return nxw_CreateFile(to_utf8(p).c_str(), a, s, sa, d, f, t);
 }
 
+// Guest memory is backed lazily on first touch (vm_fault.cpp), but the kernel does not fault on a system call's copy: pread into a block
+// not yet backed fails with EFAULT (Windows commits pages up front, so upstream never sees this). Back the buffer first. Memory the VM
+// layer does not own (host malloc) is skipped by prebind.
 BOOL ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOVERLAPPED ov) {
     File* f = file_of(h);
     if (!f) return FALSE;
+    if (n) nxw_vm_prebind(buf, n);
     ssize_t r;
     if (ov) {
         const off_t off = (off_t)(((uint64_t)ov->OffsetHigh << 32) | ov->Offset);
@@ -116,6 +121,7 @@ BOOL ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOVERLAPPED ov) {
 BOOL WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LPOVERLAPPED ov) {
     File* f = file_of(h);
     if (!f) return FALSE;
+    if (n) nxw_vm_prebind(const_cast<void*>(buf), n);       // see ReadFile: an unbacked source fails with EFAULT
     ssize_t r;
     if (ov) {
         const off_t off = (off_t)(((uint64_t)ov->OffsetHigh << 32) | ov->Offset);

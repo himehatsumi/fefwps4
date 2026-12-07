@@ -22,6 +22,14 @@ constexpr int kSaOnstack = 0x1, kSaSiginfo = 0x40, kSaNodefer = 0x10;
 constexpr size_t kAltStackBytes = 64 * 1024;
 constexpr int kMaxVeh = 64;
 constexpr const char* kCrashLog = "/data/fefwps4/crash.log";
+// The PS4's ucontext_t: FreeBSD amd64's mcontext_t (onstack, rdi, rsi, rdx, rcx, r8, r9, rax, rbx, rbp, r10..r15, trapno, addr, flags,
+// err, rip, cs, rflags, rsp, ss) starting at qword 8. Measured from a null read: addr 0 at 25, err 4 (user read, not present) at 27,
+// cs 0x43 at 29, ss 0x3b at 32, rip inside lifted code at 28, rbx = the lifted code's Ctx pointer.
+constexpr int kUcRdi = 9, kUcRsi = 10, kUcRdx = 11, kUcRcx = 12, kUcR8 = 13, kUcR9 = 14, kUcRax = 15, kUcRbx = 16, kUcRbp = 17,
+              kUcR10 = 18, kUcR11 = 19, kUcR12 = 20, kUcR13 = 21, kUcR14 = 22, kUcR15 = 23, kUcErr = 27, kUcRip = 28, kUcCs = 29,
+              kUcRflags = 30, kUcRsp = 31;
+constexpr int kUcGpr[] = {kUcRax, kUcRcx, kUcRdx, kUcRbx, kUcRsp, kUcRbp, kUcRsi, kUcRdi, kUcR8, kUcR9, kUcR10, kUcR11, kUcR12,
+                          kUcR13, kUcR14, kUcR15};   // CONTEXT's order: Rax .. R15
 
 #if defined(__FreeBSD__)
 #define NXW_TLS_IE __attribute__((tls_model("initial-exec")))     // keep __tls_get_addr out of the handler
@@ -100,13 +108,11 @@ void write_crash_log(const char* why, int sig, const siginfo_t* si, const void* 
         for (int i = 0; i < 64; i += 4)
             o.put("  [%2d] %016llx %016llx %016llx %016llx\n", i, (unsigned long long)q[i], (unsigned long long)q[i + 1],
                   (unsigned long long)q[i + 2], (unsigned long long)q[i + 3]);
-        // FreeBSD amd64 layout (sigset_t 16 bytes, then mcontext_t: onstack, rdi, rsi, rdx, rcx, r8, r9, rax, rbx, rbp, r10..r15,
-        // trapno/fs/gs, addr, flags/es/ds, err, rip, cs, rflags, rsp, ss): rip is qword 22, rsp qword 25. Unconfirmed on the PS4:
-        // check rip against the faulting address above. Words on the stack that point into the eboot's code are marked with their
-        // offset from __text_start (llvm-symbolizer --obj=out/ps4build/fefwps4.elf, offset - 1).
-        const uint64_t rip = q[22], rsp = q[25], text = (uint64_t)__text_start, text_end = text + (256ull << 20);
-        o.put("assumed rip 0x%llx (text+0x%llx), rsp 0x%llx, rbp 0x%llx\n", (unsigned long long)rip, (unsigned long long)(rip - text),
-              (unsigned long long)rsp, (unsigned long long)q[11]);
+        // PS4 layout (measured 2026-12-07: the FreeBSD amd64 mcontext_t, 6 qwords later than FreeBSD's ucontext_t puts it): see kUc*.
+        const uint64_t rip = q[kUcRip], rsp = q[kUcRsp], text = (uint64_t)__text_start, text_end = text + (256ull << 20);
+        o.put("rip 0x%llx (text+0x%llx), rsp 0x%llx, rbp 0x%llx, rbx 0x%llx, err %llu, cs 0x%llx\n", (unsigned long long)rip,
+              (unsigned long long)(rip - text), (unsigned long long)rsp, (unsigned long long)q[kUcRbp], (unsigned long long)q[kUcRbx],
+              (unsigned long long)q[kUcErr], (unsigned long long)q[kUcCs]);
         if (rsp && !(rsp & 7)) {
             const uint64_t* s = (const uint64_t*)rsp;
             o.put("stack at rsp, 64 qwords:\n");
@@ -208,19 +214,39 @@ void on_fault(int sig, siginfo_t* si, void* uc) {
         const VmPeek v = t->peek(addr, true);
         er.ExceptionInformation[0] = (v.known && v.backed && v.host_prot != kHostNone) ? 1 : 0;
     }
+    // The registers from the kernel's ucontext (PS4 layout, kUc*), so handlers see where the fault is; a handler that continues may have
+    // changed them (skipped the instruction, redirected rip): written back. The page-fault error code gives the access kind exactly.
     CONTEXT ctx;
     memset(&ctx, 0, sizeof ctx);
+    uint64_t* q = (uint64_t*)uc;
+    DWORD64* gpr = &ctx.Rax;
+    if (q) {
+        for (int i = 0; i < 16; i++) gpr[i] = q[kUcGpr[i]];
+        ctx.Rip = q[kUcRip];
+        ctx.EFlags = (DWORD)q[kUcRflags];
+        ctx.SegCs = (WORD)q[kUcCs];
+        ctx.ContextFlags = 0x10000B;                          // CONTEXT_AMD64 | CONTROL | INTEGER
+        const uint64_t err = q[kUcErr];
+        er.ExceptionInformation[0] = (err & 0x10) ? 8 : (err & 2) ? 1 : 0;   // instruction fetch / write / read
+        er.ExceptionAddress = (PVOID)(uintptr_t)ctx.Rip;
+    }
+    auto resume = [&] {
+        if (!q) return;
+        for (int i = 0; i < 16; i++) q[kUcGpr[i]] = gpr[i];
+        q[kUcRip] = ctx.Rip;
+        q[kUcRflags] = ctx.EFlags;
+    };
     EXCEPTION_POINTERS ep{&er, &ctx};
     const VehList& l = g_veh[g_veh_active.load(std::memory_order_acquire)];
     for (int i = 0, n = l.n; i < n; i++)
-        if (l.fn[i] && l.fn[i](&ep) == EXCEPTION_CONTINUE_EXECUTION) return;
+        if (l.fn[i] && l.fn[i](&ep) == EXCEPTION_CONTINUE_EXECUTION) { resume(); return; }
 
     // 3. crash log first: upstream's crash reporter (the unhandled-exception filter) ends the process and never returns
     write_crash_log("unhandled access violation", sig, si, uc, addr);
 
     // 4. the unhandled-exception filter; then the default action when the faulting instruction runs again
     if (LPTOP_LEVEL_EXCEPTION_FILTER f = g_filter.load()) {
-        if (f(&ep) == EXCEPTION_CONTINUE_EXECUTION) return;
+        if (f(&ep) == EXCEPTION_CONTINUE_EXECUTION) { resume(); return; }
     }
     restore_default_handlers();
 }
