@@ -1,4 +1,5 @@
-// Win32 shim: clocks. QueryPerformanceCounter is CLOCK_MONOTONIC in nanoseconds (frequency 1 GHz); wall-clock times are FILETIMEs
+// Win32 shim: clocks. QueryPerformanceCounter is CLOCK_MONOTONIC in nanoseconds (frequency 1 GHz; the id reaches libkernel as FreeBSD's
+// 4 through clock_ids.cpp); wall-clock times are FILETIMEs
 // (100 ns since 1601) built from CLOCK_REALTIME; the time zone is UTC (the PS4 setting is read in Phase 3 where it matters).
 #include <time.h>
 

@@ -332,7 +332,7 @@ def run_lld(objs, libs, elf):
     with open(rsp, 'w') as f:                           # 500+ long paths: past the Windows command-line limit
         for o in objs:
             f.write('"%s"\n' % o.replace('\\', '/'))
-    cmd = ([ENV['ld.lld']] + ENV['link_flags'] + ['--sort-section=name', '--no-dependent-libraries', '--wrap=__cxa_throw', '--wrap=pthread_create', '--error-limit=0', '--no-demangle', '-o', elf] + libs +
+    cmd = ([ENV['ld.lld']] + ENV['link_flags'] + ['--sort-section=name', '--no-dependent-libraries', '--wrap=__cxa_throw', '--wrap=pthread_create', '--wrap=clock_gettime', '--wrap=clock_getres', '--error-limit=0', '--no-demangle', '-o', elf] + libs +
            [ENV['link_crt'], '@' + rsp])
     t = time.time()
     p = subprocess.run(cmd, capture_output=True, text=True, errors='replace', env=tool_env())

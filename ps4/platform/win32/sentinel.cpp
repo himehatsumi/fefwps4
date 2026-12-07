@@ -4,7 +4,7 @@
 // dump_threads request, so its thread (and the async logger) were blocked as well, most likely on a lock (malloc, the VM tracker).
 // The sentinel watches the size of fefw.log. When it has not changed for kStallSeconds, or /data/fefwps4/sentinel_dump exists,
 // it sends SIGUSR1 to every thread started through pthread_create (wrapped at link time: --wrap=pthread_create) and to the main
-// thread. Each thread's handler writes its rip, rsp and the code addresses found on its stack (as offsets from __text_start, to be
+// thread. Each thread's handler writes its rip, rsp and the code addresses found on its stack (each page tested for readability first) (as offsets from __text_start, to be
 // symbolized against fefwps4.elf) to /data/fefwps4/hang.log with a single write(). Nothing here takes a lock or calls malloc.
 #include <errno.h>
 #include <fcntl.h>
@@ -46,6 +46,16 @@ bool g_main_set = false;
 pthread_key_t g_exit_key;
 std::atomic<bool> g_key_ok{false};
 int g_out = -1;
+int g_pipe[2] = {-1, -1};      // readability test: write() from an unreadable address fails with EFAULT instead of faulting
+
+bool readable(const void* p) {
+    if (g_pipe[0] < 0) return false;
+    if (write(g_pipe[1], p, 1) != 1) return false;
+    char c;
+    ssize_t r = read(g_pipe[0], &c, 1);
+    (void)r;
+    return true;
+}
 std::atomic<int> g_ack{0};
 std::atomic<int> g_dumping_slot{-1};
 
@@ -91,7 +101,13 @@ void on_usr1(int, siginfo_t*, void* uc) {
         if (rsp && !(rsp & 7)) {
             const uint64_t* s = reinterpret_cast<const uint64_t*>(rsp);
             int frames = 0;
+            uint64_t checked_page = 0;
             for (int i = 0; i < kScanQwords && frames < kMaxFrames; i++) {
+                const uint64_t page = (uint64_t)&s[i] & ~(uint64_t)4095;
+                if (page != checked_page) {             // the first crash: the scan ran past the top of the main thread's stack
+                    if (!readable((const void*)page)) { o.s(" [end of readable stack]"); break; }
+                    checked_page = page;
+                }
                 const uint64_t v = s[i];
                 if (v >= text && v < text_end) { o.s(" +"); o.hex(v - text); frames++; }
             }
@@ -204,6 +220,7 @@ void nxw_sentinel_start(void) {
     g_main_set = true;
     if (pthread_key_create(&g_exit_key, mark_exited) == 0) g_key_ok.store(true, std::memory_order_release);
     g_out = open(kOut, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (pipe(g_pipe) != 0) g_pipe[0] = g_pipe[1] = -1;
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.__sa_handler.__sa_sigaction = (void (*)(int, struct __siginfo*, void*))on_usr1;
