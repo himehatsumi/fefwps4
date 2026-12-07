@@ -16,6 +16,8 @@
 #include <system_error>
 #include <typeinfo>
 
+#include <orbis/libkernel.h>
+
 #include "nxrt/config.h"
 #include "nxrt/cpu_info.h"
 #include "nxrt/dispatch.h"
@@ -112,10 +114,12 @@ Paths paths_for(const FefwPs4Options& opt) {
 void log_vm(const char* when) {
     NxwVmStats s;
     nxw_vm_stats(&s);
-    NXLOG_I("vm", "%s: %llu MiB physical used / %llu MiB pool / %.2f GiB reserved (%llu blocks backed, %llu faults, %llu stacks leaked); host heap %llu MiB", when,
+    size_t flex = 0;
+    ((int (*)(size_t*))&sceKernelAvailableFlexibleMemorySize)(&flex);     // the OpenOrbis prototype lacks the '*'
+    NXLOG_I("vm", "%s: %llu MiB physical used / %llu MiB pool / %.2f GiB reserved (%llu blocks backed, %llu faults, %llu stacks leaked); host heap %llu MiB; flexible free %zu MiB", when,
             (unsigned long long)(s.phys_bytes_in_use >> 20), (unsigned long long)(s.pool_bytes >> 20), (double)s.reserved_bytes / (1024.0 * 1024 * 1024),
             (unsigned long long)s.blocks_backed, (unsigned long long)s.faults_served, (unsigned long long)s.leaked_stacks,
-            (unsigned long long)(nxw_host_heap_bytes() >> 20));
+            (unsigned long long)(nxw_host_heap_bytes() >> 20), flex >> 20);
 }
 
 // Upstream's terminate handler (crash.cpp) reports "STD::TERMINATE" without saying which exception: name it first, then chain.

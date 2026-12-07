@@ -1,12 +1,18 @@
 // Win32 shim: threads (pthread) and thread-related queries. Priority and affinity are recorded only (the PS4 scheduler settings are
 // Phase 3: they depend on which cores the title may use); suspension of running threads is a stub (stubs.cpp).
 #include <errno.h>
+#include <string.h>
+#include <sys/mman.h>
 #include <time.h>
+#include <unistd.h>
+
+#include <orbis/libkernel.h>
 
 #include <map>
 #include <mutex>
 
 #include "internal.h"
+#include "nxrt/log.h"
 #include "vm_api.h"
 
 namespace nxw {
@@ -124,10 +130,28 @@ HANDLE CreateThread(LPSECURITY_ATTRIBUTES, SIZE_T stack, LPTHREAD_START_ROUTINE 
         rc = pthread_attr_setstack(&attr, stk, (want < 65536 ? 65536 : (want + 16383) & ~(size_t)16383));
         pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);    // lifetime is the Thread object's, not a join
         if (rc == 0) rc = pthread_create(&t->th, &attr, thread_main, t);
+        for (int retry = 0; rc == EAGAIN && retry < 3; retry++) {       // EAGAIN can be a passing shortage: try again briefly
+            usleep(10000);
+            rc = pthread_create(&t->th, &attr, thread_main, t);
+        }
         pthread_attr_destroy(&attr);
         if (rc != 0) nxw_stack_free(stk);                                // no thread ever ran on it
     }
     if (rc != 0) {
+        // What ran out: flexible memory (libkernel allocates per-thread data there), the process's map entries, or a thread limit.
+        size_t flex = 0;
+        const int frc = ((int (*)(size_t*))&sceKernelAvailableFlexibleMemorySize)(&flex);    // the OpenOrbis prototype lacks the '*'
+        void* probe = mmap(nullptr, 65536, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+        const int perr = probe == MAP_FAILED ? errno : 0;
+        if (probe != MAP_FAILED) munmap(probe, 65536);
+        size_t live = 0;
+        {
+            std::lock_guard<std::mutex> lk(g_reg_mu);
+            live = g_registry.size();
+        }
+        NXLOG_E("thread", "pthread_create failed: rc %d (%s), stack %zu KiB at %p; flexible memory free %zu KiB (rc 0x%x); 64 KiB anonymous "
+                "mmap %s (errno %d); %zu threads registered",
+                rc, strerror(rc), want >> 10, stk, flex >> 10, (unsigned)frc, perr ? "FAILED" : "ok", perr, live);
         {
             std::lock_guard<std::mutex> lk(g_reg_mu);
             g_registry.erase(t->tid);
