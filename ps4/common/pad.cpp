@@ -25,6 +25,8 @@ bool pad_init() {
     return g_pad >= 0;
 }
 
+int pad_handle() { return g_pad; }
+
 uint32_t pad_buttons() {
     if (g_pad < 0) return 0;
     OrbisPadData d;

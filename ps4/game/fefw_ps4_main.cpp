@@ -33,6 +33,8 @@
 #include "fefw/fefw_game.h"
 #include "../platform/win32/vm_api.h"
 
+void ps4_pad_install();   // pad_source.cpp
+
 // the lifted libraries' module tables (recomp output, out/ps4build/lift/<module>/module_<module>.cpp)
 extern "C" {
 uint64_t nxw_host_heap_bytes(void);                                            // host_heap.cpp
@@ -354,7 +356,8 @@ static int run_game(const FefwPs4Options& opt) {
             NXLOG_I("boot", "NVN front end registered over the no-GPU back end");
         }
     }
-    // no play::start: play mode is the PC's SDL/ImGui front end (excluded). The PS4 input source (scePad) comes in Phase 3.
+    // no play::start: play mode is the PC's SDL/ImGui front end (excluded). The pad goes straight to the hid service.
+    ps4_pad_install();                  // pad_source.cpp: the DualShock 4 as player 1, rumble, [ps4] auto_press
 
     // 1. map, 2. register
     for (const GameModule& g : kModules) {

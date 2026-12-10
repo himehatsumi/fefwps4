@@ -68,3 +68,15 @@ user; the pad opened). Watched for 290 s, then closed from outside.
 | Stability | No crash, throw, watchdog freeze or log stall in 290 s. Log clock checked against the PC: 241.7 s over 241.9 s |
 | State | Nothing new after the save opened: same pattern as the PC title screen before a button is pressed. Not proven without video; the game has no pad input yet |
 
+### Run: 2026-12-10, same console, + DualShock 4 input (`ps4/game/pad_source.cpp`), scripted taps
+
+The pad source feeds scePad through upstream's `map_pad` (Cross = A). A one-shot `auto_press` file tapped A for 150 ms
+every 5 s from 25 s to 70 s; no person at the pad.
+
+| What | Result |
+|---|---|
+| Pad | Opened for the signed-in user; every scripted tap reached the hid service (`pad: buttons 0x0001`, released after 150 ms) |
+| First tap (25.0 s) | The game asks for the opening movie `Movie/Product/MV00_00.webm` at 26.2 s; skipped (no video decoder in the build) |
+| After | PCM16 voices start by ~37 s (none before); 18 playing voices at 47 s, 19 from 57 s (title: 2 ADPCM voices) |
+| Stability | No crash, throw or stall through 120 s; closed from outside |
+| State | Past the title, into the opening scene (inferred from the movie request and the audio; no video yet) |

@@ -6,8 +6,8 @@ and gates in order and keep it up to date as decisions change. `docs/ARCHITECTUR
 in `docs/GATES.md`.
 
 Current position: Phases 1, 2 and the Phase 3 platform layer are in. The game runs headless on the console with the null GPU
-backend, stable for minutes, and idles at what looks like the title screen (see `docs/GATES.md`). Next: input (the game has no
-pad input yet) and audio, then graphics (software rendering first:
+backend, stable for minutes; with DualShock 4 input (`ps4/game/pad_source.cpp`) it goes past the title into the opening (see
+`docs/GATES.md`). Next: audio (sceAudioOut sink), then graphics (software rendering first:
 Mesa lavapipe under upstream's Vulkan renderer; a GNM backend only later). Ask before starting each phase.
 
 ## Commits: identity (mandatory)

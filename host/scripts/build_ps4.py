@@ -265,7 +265,8 @@ def compile_game_main():
         dst = os.path.join(APP_OUT, 'game', os.path.basename(src)[:-4] + '.o')
         flags = [f for f in CXXFLAGS if f not in ('-fno-exceptions', '-fno-rtti', '-std=c++20', '-w')] + ['-std=gnu++20', '-Wall']
         cmd = ([CLANGXX] + flags + ['-include', SHIM, '-I', GAME_DIR, '-I', os.path.join(RECOMP, 'include'),
-               '-I', os.path.join(UP, 'runtime', 'include'), '-I', os.path.join(UP, 'runtime', 'games')] + [
+               '-I', os.path.join(UP, 'runtime', 'include'), '-I', os.path.join(UP, 'runtime', 'games'),
+               '-I', os.path.join(UP, 'runtime', 'src')] + [      # gfx/play/pad_map.h (pad_source.cpp)
                '-isystem', os.path.join(OO, 'include', 'c++', 'v1'), '-isystem', os.path.join(OO, 'include'),
                '-c', src, '-o', dst])
         p = subprocess.run(cmd, capture_output=True, text=True, errors='replace')
