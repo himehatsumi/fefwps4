@@ -7,12 +7,20 @@ This repo contains no game code or data. You need your own dump (update 131072).
 
 ## Status
 
-Does not run yet.
+Does not run yet. Rough estimates:
 
-- pkg installs and boots, pre-boot settings screen works
-- game modules load from `/data/fefwps4`, romfs is read from a single packed file
-- headless boot (null GPU backend) is in progress; target is the title screen
-- no graphics, input or audio yet
+```
+build pipeline     ███████████████████░  95%   lift, compile, link, fself, pkg
+settings screen    ██████████████████░░  90%   pre-boot UI, writes fefw.ini
+platform layer     ██████████████░░░░░░  70%   Win32 subset on libkernel: memory, threads, files, time
+headless boot      ████████░░░░░░░░░░░░  40%   null GPU, ~19 s into boot, target is the title screen
+input              ░░░░░░░░░░░░░░░░░░░░   0%   DualShock 4 via scePad
+audio              ░░░░░░░░░░░░░░░░░░░░   0%   sceAudioOut
+graphics           ░░░░░░░░░░░░░░░░░░░░   0%   software Vulkan (lavapipe) first
+performance        ░░░░░░░░░░░░░░░░░░░░   0%
+─────────────────────────────────────────
+overall            ████░░░░░░░░░░░░░░░░  20%
+```
 
 Graphics will start as software rendering (Mesa lavapipe under upstream's Vulkan renderer). A native GNM backend may come later.
 
