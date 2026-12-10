@@ -2,7 +2,8 @@
 //
 // First console run past the thread limit: black screen, fefw.log stopped growing at 10 s, and the watchdog never answered a
 // dump_threads request, so its thread (and the async logger) were blocked as well, most likely on a lock (malloc, the VM tracker).
-// The sentinel watches the size of fefw.log. When it has not changed for kStallSeconds, or /data/fefwps4/sentinel_dump exists,
+// The sentinel watches the size of fefw.log. When it has not changed for kStallSeconds, at 35 s and 70 s after start, or when
+// /data/fefwps4/sentinel_dump exists,
 // it sends SIGUSR1 to every thread started through pthread_create (wrapped at link time: --wrap=pthread_create) and to the main
 // thread. Each thread's handler writes its rip, rsp and the code addresses found on its stack (each page tested for readability first) (as offsets from __text_start, to be
 // symbolized against fefwps4.elf) to /data/fefwps4/hang.log with a single write(). Nothing here takes a lock or calls malloc.
@@ -16,6 +17,8 @@
 #include <atomic>
 
 #include <orbis/libkernel.h>
+
+#include "internal.h"      // nxw::current_tid(): the t<id> of fefw.log lines
 
 extern "C" char __text_start[];
 extern "C" int __real_pthread_create(pthread_t*, const pthread_attr_t*, void* (*)(void*), void*);
@@ -91,6 +94,7 @@ void on_usr1(int, siginfo_t*, void* uc) {
     Buf o;
     o.s("thread ");
     if (slot >= 0) { o.s("slot "); o.dec(slot); } else o.s("main");
+    o.s(" t"); o.dec((int64_t)nxw::current_tid());          // a thread-local and an atomic add: fine in a handler
     o.s(" pthread "); o.hex((uint64_t)pthread_self());
     if (q) {
         const uint64_t rip = q[kUcRip], rsp = q[kUcRsp];
@@ -165,6 +169,8 @@ void* sentinel_main(void*) {
     int logfd = -1;
     off_t last_size = -1;
     uint64_t last_change = now_s(), last_dump = 0, last_alive = 0;
+    static const uint64_t kScheduled[] = {35, 70};               // seconds since the process started
+    size_t next_sched = 0;
     for (;;) {
         usleep(1000000);
         const uint64_t t = now_s();
@@ -181,8 +187,12 @@ void* sentinel_main(void*) {
         const bool requested = access(kRequest, F_OK) == 0;
         if (requested) unlink(kRequest);
         const bool stalled = t - last_change >= kStallSeconds && (last_dump == 0 || t - last_dump >= kRedumpSeconds);
-        if (requested || stalled) {
-            dump_all(requested ? "requested (sentinel_dump)" : "fefw.log unchanged for 20 s");
+        // Scheduled dumps: a game that is stuck while its audio thread keeps logging never looks stalled (the second console run after
+        // the clock fix: black screen, fefw.log growing every 10 s, the guest's audio voices no longer updated).
+        const bool scheduled = next_sched < sizeof kScheduled / sizeof kScheduled[0] && t >= kScheduled[next_sched];
+        if (scheduled) next_sched++;
+        if (requested || stalled || scheduled) {
+            dump_all(requested ? "requested (sentinel_dump)" : stalled ? "fefw.log unchanged for 20 s" : "scheduled");
             last_dump = t;
         }
     }
