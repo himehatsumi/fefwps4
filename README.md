@@ -1,81 +1,70 @@
 # fefwps4
 
-A port of [fefw-recomp](https://github.com/metrist38/fefw-recomp), the static recompilation of *Fire Emblem: Fortune's Weave*, to a
-jailbroken PS4, packaged as an fpkg.
+PS4 port of [fefw-recomp](https://github.com/metrist38/fefw-recomp), the static recompilation of *Fire Emblem: Fortune's Weave*.
+Builds an fpkg for consoles running GoldHEN.
 
-No game code or data is included here or ever will be. You need your own dump of the game (update 131072), made from a copy you
-own; everything built from it stays on your PC and your PS4. See [LEGAL.md](LEGAL.md).
+This repo contains no game code or data. You need your own dump (update 131072). See [LEGAL.md](LEGAL.md).
 
 ## Status
 
-**Early: the game does not run yet.** A fun project with no promise that it ever will.
+Does not run yet.
 
-| | |
-|---|---|
-| Works on the console | The pkg installs and starts, the pre-boot settings screen works, the ~170 MB eboot loads, the game reads its data from `/data/fefwps4` |
-| Partly working on the console | The memory layer (Win32 virtual memory over PS4 direct memory, pages backed on first touch): the address layout is reserved and the first game module loads, then the game still crashes (an uncaught C++ exception on a background thread) |
-| Next | Boot the game headless (no graphics) to its title screen; then controller input and audio |
-| Graphics | Plan: **software rendering** first. Mesa's lavapipe (Vulkan on the CPU) under upstream's own Vulkan renderer, if the PS4 lets the app run generated code. A native GPU backend may follow later as a speed-up |
+- pkg installs and boots, pre-boot settings screen works
+- game modules load from `/data/fefwps4`, romfs is read from a single packed file
+- headless boot (null GPU backend) is in progress; target is the title screen
+- no graphics, input or audio yet
 
-Measured console and PC results are in [docs/GATES.md](docs/GATES.md), the design in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Graphics will start as software rendering (Mesa lavapipe under upstream's Vulkan renderer). A native GNM backend may come later.
 
-## How it fits together
+Console measurements are logged in [docs/GATES.md](docs/GATES.md).
 
-```
-your dump ─► host/scripts/build_ps4.py all ─► out/pkg/fefwps4.pkg  (settings screen + game, one eboot) ─► install with GoldHEN
-          ├─► out/ps4build/exefs/            (game modules, main unpacked)                            ─► /data/fefwps4/exefs/
-          └─► host/scripts/pack_nup.py ─────► out/data/fefw.nup      (the romfs as one 27 GiB file)    ─► /data/fefwps4/fefw.nup
-```
+## Overview
 
-- The game code is lifted from your dump by upstream's recompiler and compiled for the PS4's CPU. Upstream's Windows-only runtime
-  runs on top of a small Win32 compatibility layer (`ps4/platform/win32/`), so upstream stays unmodified apart from tiny patches.
-- On the PS4 the app opens a settings screen first: the same options as the PC launcher, with PC-only ones greyed out and a
-  PS4 Slim preset. ✕ on **Play** starts the game; holding L1 at launch skips the screen.
-- The romfs is packed into one `.nup` file because copying its ~250,000 small files to a USB drive or over FTP takes hours.
-  The game reads the package in place.
+The lifted game code is compiled for x86_64 FreeBSD (`btver2`, no FMA) and linked with upstream's runtime into a single eboot.
+The runtime is Windows-only, so `ps4/platform/win32/` implements the subset of Win32 it uses on top of libkernel. Upstream is
+otherwise untouched, apart from the patches in `patches/upstream/`.
 
-## Requirements
+The romfs (~250k files) is packed into one `.nup` file and read in place, since copying that many files to the console takes hours.
 
-- PS4 with GoldHEN (fpkg install and FTP enabled), and a homebrew file manager to copy from USB
-- Windows PC with Python, Git, the Vulkan SDK (headers only) and the tools installed by `host/scripts/setup_toolchain.py`
-- Your own decrypted dump at update 131072 (`exefs/` + `romfs/`)
-- About 30 GB free on the PS4 and an exFAT USB drive (FAT32 can't hold the 27 GiB file)
+## Building
 
-## Quick start
+Requirements:
+
+- Windows, Python 3, Git, Vulkan SDK headers
+- PS4 with GoldHEN (FTP and fpkg install enabled)
+- decrypted dump at update 131072 (`exefs/`, `romfs/`)
+- ~30 GB free on the console, exFAT USB drive for the 27 GiB `.nup`
 
 ```
 git clone --recurse-submodules https://github.com/himehatsumi/fefwps4
 cd fefwps4
 git config core.hooksPath .githooks
 python host/scripts/setup_toolchain.py
-copy host\device.example.json host\device.json      # your PS4's IP and your dump folder
-python host/scripts/build_ps4.py all                 # verify, lift, compile (about 10 minutes), link, pkg
+copy host\device.example.json host\device.json
+python host/scripts/build_ps4.py all
 python host/scripts/pack_nup.py --romfs <dump>/romfs --out out/data/fefw.nup
 python host/scripts/deploy.py push-pkg out/pkg/fefwps4.pkg
 ```
 
-Then copy `fefw.nup` and `out/ps4build/exefs/` to `/data/fefwps4/` on the console and install the pkg from GoldHEN's
-Package Installer. Details: [docs/BUILDING.md](docs/BUILDING.md) and [docs/PS4_SETUP.md](docs/PS4_SETUP.md).
+Copy `out/data/fefw.nup` and `out/ps4build/exefs/` to `/data/fefwps4/`, then install the pkg from GoldHEN.
+See [docs/BUILDING.md](docs/BUILDING.md) and [docs/PS4_SETUP.md](docs/PS4_SETUP.md).
 
-Optional, local only: `host/scripts/make_art.py <cover> [--wide <16:9 art>]` makes the home-screen icon and splash from your own
-images into the git-ignored `out/art/`, and `pkg_title` in `host/device.json` sets the home-screen title.
+## Layout
 
-## Repo layout
+```
+upstream/           fefw-recomp v0.6.1 (submodule)
+patches/upstream/   patches applied to upstream at build time
+ps4/boot/           eboot entry, settings screen
+ps4/game/           game main
+ps4/platform/       Win32 compatibility layer
+ps4/gfx/            graphics backend (not started)
+ps4/spikes/         console probes
+host/scripts/       build, pkg, deploy, data tools
+host/gcnc/          shader compiler (on hold)
+docs/               design notes, setup, measurements
+tests/              host tests
+```
 
-| Path | What |
-|---|---|
-| `upstream/` | fefw-recomp at v0.6.1 (git submodule) |
-| `patches/upstream/` | small numbered patches on top of upstream |
-| `ps4/boot/`, `ps4/common/` | the eboot entry point and the pre-boot settings screen |
-| `ps4/game/` | the PS4 game main: loads the modules and starts the guest |
-| `ps4/platform/` | the Win32 compatibility layer (threads, sync, files, time, memory, faults) and the runtime source manifest |
-| `ps4/gfx/` | graphics backend (not started) |
-| `ps4/spikes/` | console probe programs used to measure the PS4 |
-| `host/scripts/` | build, runtime compile, pkg, data packing, art, deploy and settings-schema tools |
-| `host/gcnc/` | native shader compiler (on hold while software rendering is tried first) |
-| `docs/` | architecture, building, PS4 setup, memory notes, measured results |
-| `tests/` | host-side tests (`python -m unittest discover -s tests`) |
+## License
 
-## Licence
-
-GPL-3.0-or-later, as upstream. See [LICENSE](LICENSE) and [LEGAL.md](LEGAL.md).
+GPL-3.0-or-later, same as upstream.
