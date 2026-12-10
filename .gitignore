@@ -1,8 +1,13 @@
-# ---- Build output and local toolchains -------------------------------------
+# Nothing derived from the game, no keys, no firmware, no build output.
+# .githooks/pre-commit (host/scripts/check_staged.py) enforces the same list; keep the two in sync.
+
+# ---- build output, toolchains ------------------------------------------------
 /out/
 /build/
 /toolchain/
 /.venv/
+__pycache__/
+*.pyc
 *.o
 *.obj
 *.a
@@ -11,13 +16,17 @@
 *.self
 *.prx
 *.sprx
+*.exe
+*.dll
+*.so
+*.pdb
+*.bin
 eboot.bin
 *.pkg
 *.gp4
-*.log
+*.sfo
 
-# ---- Anything made from the game dump: never commit ------------------------
-# Raw dumps and containers
+# ---- game dump and containers ------------------------------------------------
 /dump/
 **/exefs/
 **/romfs/
@@ -25,16 +34,38 @@ eboot.bin
 *.nro
 *.nca
 *.nsp
+*.nsz
 *.xci
+*.xcz
 *.nup
 *.npdm
-# Lifted C++ and its artifacts
+
+# ---- game asset formats ------------------------------------------------------
+*.zs
+*.szs
+*.sarc
+*.bfres
+*.bntx
+*.bfsar
+*.bwav
+*.bars
+*.msbt
+*.byml
+*.bgyml
+*.rstbl
+*.astc
+*.at9
+*.dds
+*.ktx
+
+# ---- lifted C++ ----------------------------------------------------------------
 /lifted/
 **/objcache/
 c_[0-9][0-9][0-9].cpp
 module_*.cpp
 funcs.h
-# Shader, texture and pipeline caches; transcoded movies
+
+# ---- shader, texture and pipeline caches; movies -------------------------------
 **/shader_cache/
 *.spv
 *.gcnpack
@@ -48,23 +79,64 @@ programs.bin
 *.mp4
 *.webm
 *.ivf
-# Saves and per-machine settings written by the game
+*.mkv
+*.usm
+
+# ---- images: only the original pkg icon is tracked -----------------------------
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.bmp
+!/ps4/pkg/sce_sys/icon0.png
+
+# ---- keys, firmware, credentials -----------------------------------------------
+*.keys
+*.key
+prod.keys
+title.keys
+*.pem
+*.p12
+*.pfx
+*.PUP
+*.pup
+PS4UPDATE*
+.env
+.env.*
+credentials*
+secrets*
+
+# ---- runtime output: logs, crash dumps, saves, game settings -------------------
+*.log
+*.dmp
+core
+*.core
+fefw_crash.txt
 /save/
+*.sav
 fefw.ini
 controls.ini
-!ps4/boot/defaults/*.ini
+!/ps4/boot/defaults/*.ini
 
-# ---- Editors / OS ----------------------------------------------------------
+# ---- archives --------------------------------------------------------------------
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.zst
+
+# ---- local only --------------------------------------------------------------------
+/PLAN.md
+/host/device.json
+CLAUDE.local.md
+.claude/settings.local.json
+
+# ---- editors / OS --------------------------------------------------------------------
 .vs/
 .vscode/
 .idea/
 *.swp
 Thumbs.db
 .DS_Store
-__pycache__/
-
-# ---- Local planning notes (kept untracked) -----------------------------------
-/PLAN.md
-
-# ---- Per-machine device settings ---------------------------------------------
-/host/device.json
+desktop.ini
