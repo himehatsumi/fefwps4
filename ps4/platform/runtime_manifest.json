@@ -77,7 +77,7 @@
   {
    "glob": "runtime/src/gfx/nvn/nvn_gpu.cpp",
    "disposition": "excluded",
-   "note": "Vulkan GPU back end of be::gpu. nvn_gpu_stub.cpp (compiled as_is) implements be::gpu with no GPU until the GNM back end exists."
+   "note": "Vulkan GPU back end of be::gpu. ps4/platform/replace/nvn_gpu_null.cpp implements be::gpu with no GPU until the GNM back end exists."
   },
   {
    "glob": "runtime/src/gfx/nvn/nvn_gpu_pool.cpp",
@@ -251,8 +251,11 @@
   },
   {
    "glob": "runtime/src/gfx/nvn/nvn_gpu_stub.cpp",
-   "disposition": "as_is",
-   "note": "be::gpu with no GPU (unit-test stand-in upstream); the GPU back end of the headless core until Phase 4."
+   "disposition": "replaced",
+   "note": "be::gpu with no GPU. The PS4 version runs the CPU-visible effects of each list (reports, events, fences, buffer fills and copies) and paces presents to 60 Hz; the GPU back end of the headless core until Phase 4.",
+   "replace": [
+    "ps4/platform/replace/nvn_gpu_null.cpp"
+   ]
   },
   {
    "glob": "runtime/src/gfx/nvn/nvn_a2b_off.cpp",
