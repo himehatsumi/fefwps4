@@ -66,9 +66,8 @@ public:
     }
 
     bool map_block(uint64_t va, uint32_t id, int prot) override {
-        const int64_t off = chunk_off_[id >> kChunkShift] + (int64_t)(id & ((1u << kChunkShift) - 1)) * (int64_t)kVmBlock;
         void* p = (void*)va;
-        if (sceKernelMapDirectMemory(&p, kVmBlock, kHostRW, kFixed, off, kVmBlock) != 0) return false;   // FIXED over our own reservation
+        if (sceKernelMapDirectMemory(&p, kVmBlock, kHostRW, kFixed, phys_off(id), kVmBlock) != 0) return false;   // FIXED over our own reservation
         if (prot != kHostRW) sceKernelMprotect((void*)va, kVmBlock, prot);
         return true;
     }
@@ -81,9 +80,32 @@ public:
     }
     bool protect_block(uint64_t va, int prot) override { return sceKernelMprotect((void*)va, kVmBlock, prot) == 0; }
     void zero(uint64_t va, uint64_t len) override { memset((void*)va, 0, (size_t)len); }
+    // Zero the physical block through a private alias first, then map it at va: the block is never visible to other threads with
+    // stale contents, and a store they make the moment it appears is not wiped (the old map-then-memset order did that).
+    bool map_fresh_block(uint64_t va, uint32_t id, int prot) override {
+        if (!scratch_ && !scratch_failed_) {
+            void* p = nullptr;
+            if (sceKernelReserveVirtualRange(&p, kVmBlock, 0, kVmBlock) == 0) scratch_ = (uint64_t)p;
+            else scratch_failed_ = true;
+        }
+        if (scratch_) {
+            void* p = (void*)scratch_;
+            if (sceKernelMapDirectMemory(&p, kVmBlock, kHostRW, kFixed, phys_off(id), kVmBlock) == 0) {
+                memset(p, 0, kVmBlock);
+                return map_block(va, id, prot);
+            }
+            scratch_failed_ = true;
+            scratch_ = 0;
+            fprintf(stderr, "[vm] scratch alias map failed: zeroing blocks in place (racy)\n");
+        }
+        return VmBackend::map_fresh_block(va, id, prot);
+    }
     uint64_t pool_bytes() override { return pool_; }
 
 private:
+    int64_t phys_off(uint32_t id) const {
+        return chunk_off_[id >> kChunkShift] + (int64_t)(id & ((1u << kChunkShift) - 1)) * (int64_t)kVmBlock;
+    }
     bool grow() {
         if (nchunks_ >= kMaxChunks || pool_ >= cap_) return false;
         uint64_t len = cap_ - pool_;
@@ -107,6 +129,8 @@ private:
     size_t nchunks_ = 0;
     int64_t chunk_off_[kMaxChunks] = {};
     std::vector<uint32_t> free_;
+    uint64_t scratch_ = 0;                                    // 16 KiB of our own address space for map_fresh_block
+    bool scratch_failed_ = false;
 };
 
 }  // namespace

@@ -1,0 +1,22 @@
+diff --git a/game-build/fefw/src/fefw_hle.cpp b/game-build/fefw/src/fefw_hle.cpp
+index 98d450e..aaff6e8 100644
+--- a/game-build/fefw/src/fefw_hle.cpp
++++ b/game-build/fefw/src/fefw_hle.cpp
+@@ -10,6 +10,9 @@
+ #include <nxrecomp/ctx.h>
+ #include "zstd.h"
+ 
++// Optional host hook (weak): told about the input before the error-loop trap below fires (the PS4 port dumps the buffer).
++extern "C" void nx_hle_zstd_bad_input(uint64_t src, uint64_t src_size, uint64_t dst, uint64_t dst_cap) __attribute__((weak));
++
+ namespace {
+ 
+ // FEFW_HLE_ZSTD=0 turns the native zstd decoder off (every call goes to the lifted original).
+@@ -53,6 +56,7 @@ void note_zstd_result(ZstdFailStreak& streak, uint64_t dctx, uint64_t dst, uint6
+     }
+     if (streak.count >= kZstdRepeatTrapThreshold) {
+         streak.count = 0;
++        if (nx_hle_zstd_bad_input) nx_hle_zstd_bad_input(src, src_size, dst, dst_cap);
+         char msg[256];
+         snprintf(msg, sizeof(msg),
+                  "zstd decompression stuck in error loop (%s, src=%llu, dst=%llu): likely corrupt .zst asset in RomFS",

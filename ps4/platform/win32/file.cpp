@@ -8,8 +8,11 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include <atomic>
+
 #include "internal.h"
 #include "vm_api.h"
+#include "nxrt/log.h"
 
 namespace nxw {
 namespace {
@@ -114,7 +117,16 @@ BOOL ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOVERLAPPED ov) {
     } else {
         r = read(f->fd, buf, n);
     }
-    if (r < 0) { SetLastError(errno_to_win(errno)); if (got) *got = 0; return FALSE; }
+    if (r < 0 || (size_t)r < n) {             // upstream treats both as errors (RomFS reads); log them, a half-filled buffer is silent otherwise
+        const int e = r < 0 ? errno : 0;
+        static std::atomic<int> logged{0};
+        if (logged.fetch_add(1, std::memory_order_relaxed) < 64) {
+            const unsigned long long off = ov ? (((uint64_t)ov->OffsetHigh << 32) | ov->Offset) : ~0ull;
+            NXLOG_W("file", "ReadFile fd %d: %s %lld of %u bytes at offset %llx into %p (errno %d)", f->fd, r < 0 ? "failed," : "short read,",
+                    (long long)r, (unsigned)n, off, buf, e);
+        }
+        if (r < 0) { SetLastError(errno_to_win(e)); if (got) *got = 0; return FALSE; }
+    }
     if (got) *got = (DWORD)r;
     return TRUE;
 }

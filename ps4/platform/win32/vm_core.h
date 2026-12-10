@@ -55,6 +55,14 @@ struct VmBackend {
     virtual bool protect_block(uint64_t va, int prot) = 0;
     // Zero guest memory that is mapped writable right now.
     virtual void zero(uint64_t va, uint64_t len) = 0;
+    // Map a physical block at va already zeroed, with prot. Other threads may touch va the moment it is mapped (a block shares 16 KiB
+    // with other pages), so a backend that can should zero the block before it becomes visible: mapping it read-write and zeroing it
+    // afterwards wipes a store another thread makes in between. This default does exactly that and is for the mock only.
+    virtual bool map_fresh_block(uint64_t va, uint32_t id, int prot) {
+        if (!map_block(va, id, kHostRW)) return false;
+        zero(va, kVmBlock);
+        return prot == kHostRW || protect_block(va, prot);
+    }
     virtual uint64_t pool_bytes() = 0;     // physical bytes the pool owns (for stats)
 };
 

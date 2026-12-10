@@ -381,17 +381,12 @@ bool VmTracker::back_block(uint64_t bi, Blocks::iterator it, VmFaultResult* r) {
         *r = {VmFault::OutOfMemory, 0};
         return false;
     }
-    if (!be_->map_block(va, id, kHostRW)) {
+    if (!be_->map_fresh_block(va, id, m)) {        // zeroed (a recycled physical block holds old data) before it is visible
         be_->free_phys_block(id);
         *r = {VmFault::MapFailed, 0};
         return false;
     }
-    be_->zero(va, kVmBlock);                       // a recycled physical block holds old data
-    b.host = kHostRW;
-    if (m != kHostRW) {
-        if (!be_->protect_block(va, m)) vm_fatal("protect_block failed");
-        b.host = (uint8_t)m;
-    }
+    b.host = (uint8_t)m;
     b.phys = id;
     b.backed = true;
     blocks_backed_++;
