@@ -80,3 +80,13 @@ every 5 s from 25 s to 70 s; no person at the pad.
 | After | PCM16 voices start by ~37 s (none before); 18 playing voices at 47 s, 19 from 57 s (title: 2 ADPCM voices) |
 | Stability | No crash, throw or stall through 120 s; closed from outside |
 | State | Past the title, into the opening scene (inferred from the movie request and the audio; no video yet) |
+
+### Run: 2026-12-10, same console, + sceAudioOut sink (`ps4/platform/replace/audio_out_orbis.cpp`)
+
+| | |
+|---|---|
+| Sink | `host audio sink: sceAudioOut`, main port 48000 Hz, 2 channels, grain 256, output thread at priority 320 |
+| Queue | avg 39.2–41.7 ms (35–45 ms) per 10 s window; guest delivers 47976–48189 frames/s |
+| Underruns | 1 in 110 s (at 63 s, a 39 ms renderer frame); no drops |
+| Stability | alive at 150 s (sentinel), killed cleanly |
+| Not checked | sound heard on the TV; 6-channel downmix; volume above 100% |

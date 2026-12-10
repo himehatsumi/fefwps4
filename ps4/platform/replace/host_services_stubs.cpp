@@ -1,5 +1,4 @@
 // Stubs for host services of the PC build that have no PS4 counterpart (or get one in Phase 3):
-//   audio device enumeration and the XAudio2 sink  (replaces services/audio_devices.cpp, services/audio_xaudio2.cpp)
 //   Media Foundation movie HLE                     (replaces media/movie_mf.cpp; the software decoders in movie_vdec.cpp stay)
 //   screenshot album service                       (replaces services/album.cpp)
 //   window pixel size                              (replaces gfx/platform.cpp; the PS4 renders at the video-out size)
@@ -10,7 +9,6 @@
 #include <string>
 
 #include "fefw_game.h"
-#include "nxrt/audio_sink.h"
 #include "nxrt/extras.h"
 #include "nxrt/log.h"
 #include "nxrt/movie.h"
@@ -20,12 +18,6 @@
 namespace nxrt::gfx {
 void wait_screenshot_writes() {}     // vk_renderer.cpp (screenshot worker); referenced by tt_core.cpp
 }  // namespace nxrt::gfx
-
-namespace nxrt::audio {
-std::wstring default_output_id() { return {}; }
-std::vector<OutputDevice> list_output_devices() { return {}; }
-std::shared_ptr<AudioSink> make_xaudio2_sink() { return nullptr; }
-}  // namespace nxrt::audio
 
 namespace nxrt::media {
 bool install_movie_hle() { return false; }

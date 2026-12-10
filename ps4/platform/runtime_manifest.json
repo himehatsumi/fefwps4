@@ -60,18 +60,18 @@
   },
   {
    "glob": "runtime/src/services/audio_xaudio2.cpp",
-   "disposition": "stubbed",
-   "note": "XAudio2 sink. make_xaudio2_sink() returns null; Phase 3 adds a sceAudioOut AudioSink (ps4/platform).",
+   "disposition": "replaced",
+   "note": "XAudio2 sink. make_xaudio2_sink() returns the sceAudioOut sink (main port, 48 kHz s16 stereo).",
    "replace": [
-    "ps4/platform/replace/host_services_stubs.cpp"
+    "ps4/platform/replace/audio_out_orbis.cpp"
    ]
   },
   {
    "glob": "runtime/src/services/audio_devices.cpp",
-   "disposition": "stubbed",
-   "note": "WASAPI endpoint listing (COM). default_output_id()/list_output_devices() return empty.",
+   "disposition": "replaced",
+   "note": "WASAPI endpoint listing (COM). One device: the sceAudioOut main port.",
    "replace": [
-    "ps4/platform/replace/host_services_stubs.cpp"
+    "ps4/platform/replace/audio_out_orbis.cpp"
    ]
   },
   {

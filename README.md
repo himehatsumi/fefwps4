@@ -15,7 +15,7 @@ settings screen    ██████████████████░░ 
 platform layer     ██████████████░░░░░░  70%   Win32 subset on libkernel: memory, threads, files, time
 headless boot      █████████████████░░░  85%   null GPU, stable; past the title into the opening with pad input
 input              ██████████░░░░░░░░░░  50%   DualShock 4 as player 1 via scePad, rumble; no gyro or touch yet
-audio              ░░░░░░░░░░░░░░░░░░░░   0%   sceAudioOut
+audio              ████████████████░░░░  80%   sceAudioOut main port, 48 kHz stereo (6 ch downmixed)
 graphics           ░░░░░░░░░░░░░░░░░░░░   0%   software Vulkan (lavapipe) first
 performance        ░░░░░░░░░░░░░░░░░░░░   0%
 ─────────────────────────────────────────
