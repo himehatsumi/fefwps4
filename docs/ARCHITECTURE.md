@@ -30,7 +30,7 @@
 
 | Step | Goal | Done when |
 |---|---|---|
-| Phase 0 | Repo, toolchain | Private repo pushed; toolchain installs from a script |
+| Phase 0 | Repo, toolchain | Repo pushed; toolchain installs from a script |
 | **Gate A** | PC memory test | The game runs on a PS4-sized budget (about 4–4.5 GB, CPU + GPU) at low settings, or the port stops here |
 | **Gate B** | Probe pkg on the console | Direct memory size, fixed mappings, large ELF, thread stacks, signals, audio, pad, video out, PM4 triangle measured |
 | Phase 1 | Pre-boot settings screen | Settings screen works on the console and writes the same ini keys as the PC launcher |

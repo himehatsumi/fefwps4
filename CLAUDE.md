@@ -24,17 +24,17 @@ Mesa lavapipe under upstream's Vulkan renderer; a GNM backend only later). Ask b
   caches, SPIR-V or GCN shader packs, texture caches, pipeline caches, transcoded movies, saves, built `eboot.bin`/`*.pkg`,
   logs pulled from the console. These live only under the git-ignored `out/` and on the user's PS4.
 - No decryption keys or firmware files, ever.
-- No personal paths, IPs or machine details in tracked files other than this one. The console address lives in the git-ignored
+- No personal paths, IPs or machine details in tracked files, this one included. The console address lives in the git-ignored
   `host/device.json`; `host/device.example.json` has a placeholder.
 - `.gitignore` and `host/scripts/check_staged.py` (pre-commit) carry the same block list: change both together. The guard also
   refuses images other than the pkg icon, files over 2 MiB, and added lines with Windows user-profile paths or LAN addresses.
-- The repo stays **private**. Never change its visibility.
+- The repo is **public**. Write everything as if anyone reads it: no build artifacts, no links to dumps or keys, no
+  instructions for obtaining either, no Nintendo art or trademarks beyond the game's name.
 
 ## The user's files
 
-- `C:\FortunesWeave\FEFW ROM\131072` (the dump) and `C:\FortunesWeave\FEFW ROM\fefw-recomp-0.6.1` (the working PC install) are
-  **read-only**. Read them (its `fefw.log` and `fefw_crash.txt` are the PC reference); never write, rename or delete anything
-  there. Use copies or env overrides for experiments.
+- The user's dump and working PC install (paths in `PLAN.md`) are **read-only**. Read them (the install's
+  `fefw.log` and `fefw_crash.txt` are the PC reference); never write, rename or delete anything there. Use copies or env overrides for experiments.
 - **Ask before every run of the game on the PC** (`fefw.exe`), saying which settings and roughly how long.
 - FTP test deploys to the PS4 are pre-approved: push, then tell the user. The user installs the pkg and runs it themselves.
 
