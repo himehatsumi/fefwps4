@@ -130,6 +130,11 @@ controls.ini
 /PLAN.md
 /host/device.json
 CLAUDE.local.md
+# console automation: development tooling for one machine, never part of the repo
+/ps4/devtools/
+/host/scripts/devloop.py
+/host/scripts/build_launcher.py
+/host/scripts/klog.py
 .claude/settings.local.json
 
 # ---- editors / OS --------------------------------------------------------------------

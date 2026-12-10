@@ -86,8 +86,24 @@ def upload(ftp: ftplib.FTP, local: Path, remote: str) -> None:
     print()
     remote_size = ftp.size(remote)
     if remote_size != total:
+        # GoldHEN's FTP server decrypts SELF/PRX files for SIZE and RETR, so those report the decrypted ELF; LIST shows the
+        # size on disk.
+        remote_size = list_size(ftp, remote)
+    if remote_size != total:
         raise DeployError(f"size mismatch for {remote}: local {total}, remote {remote_size}")
     print(f"  verified {remote} ({remote_size} bytes)")
+
+
+def list_size(ftp: ftplib.FTP, remote: str) -> int | None:
+    """Size of one remote file from a LIST of its directory (the 5th column), None when it is not listed."""
+    parent, _, name = remote.rpartition("/")
+    lines: list[str] = []
+    ftp.retrlines(f"LIST {parent or '/'}", lines.append)
+    for line in lines:
+        parts = line.split(None, 8)
+        if len(parts) == 9 and parts[8] == name and parts[4].isdigit():
+            return int(parts[4])
+    return None
 
 
 def push_pkg(dev: dict, pkg: Path) -> None:

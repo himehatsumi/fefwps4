@@ -13,13 +13,13 @@ Does not run yet. Rough estimates:
 build pipeline     ███████████████████░  95%   lift, compile, link, fself, pkg
 settings screen    ██████████████████░░  90%   pre-boot UI, writes fefw.ini
 platform layer     ██████████████░░░░░░  70%   Win32 subset on libkernel: memory, threads, files, time
-headless boot      ████████░░░░░░░░░░░░  40%   null GPU, ~19 s into boot, target is the title screen
+headless boot      ███████████████░░░░░  75%   null GPU, runs stably (5 min tested), idles at what looks like the title
 input              ░░░░░░░░░░░░░░░░░░░░   0%   DualShock 4 via scePad
 audio              ░░░░░░░░░░░░░░░░░░░░   0%   sceAudioOut
 graphics           ░░░░░░░░░░░░░░░░░░░░   0%   software Vulkan (lavapipe) first
 performance        ░░░░░░░░░░░░░░░░░░░░   0%
 ─────────────────────────────────────────
-overall            ████░░░░░░░░░░░░░░░░  20%
+overall            █████░░░░░░░░░░░░░░░  25%
 ```
 
 Graphics will start as software rendering (Mesa lavapipe under upstream's Vulkan renderer). A native GNM backend may come later.

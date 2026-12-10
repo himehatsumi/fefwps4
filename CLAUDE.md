@@ -5,8 +5,9 @@ The full working plan is `PLAN.md` at the repo root: local only, git-ignored, ne
 and gates in order and keep it up to date as decisions change. `docs/ARCHITECTURE.md` is the tracked summary; measured results go
 in `docs/GATES.md`.
 
-Current position: Phases 1, 2 and the Phase 3 platform layer are in. The game boots on the console with the null GPU backend and
-is being driven to a headless title screen (crash/fix loop). Next: input and audio, then graphics (software rendering first:
+Current position: Phases 1, 2 and the Phase 3 platform layer are in. The game runs headless on the console with the null GPU
+backend, stable for minutes, and idles at what looks like the title screen (see `docs/GATES.md`). Next: input (the game has no
+pad input yet) and audio, then graphics (software rendering first:
 Mesa lavapipe under upstream's Vulkan renderer; a GNM backend only later). Ask before starting each phase.
 
 ## Commits: identity (mandatory)
@@ -54,6 +55,8 @@ python host/scripts/deploy.py pull /data/fefwps4/fefw.log out/logs/fefw.log
 - Symbolize text offsets with `llvm-symbolizer --obj=out/ps4build/fefwps4.elf` (`__text_start` is 0x400000; runtime
   addresses equal ELF addresses).
 - If FTP refuses the connection, ask the user to restart GoldHEN's FTP server. Do not probe the BinLoader port (9090).
+- GoldHEN's FTP server decrypts SELF/PRX files for SIZE and RETR; sizes are compared with LIST (`deploy.upload` does).
+- Console automation tooling is local only (git-ignored, see `CLAUDE.local.md` if present); never commit it.
 
 ## PS4 gotchas (already bitten)
 

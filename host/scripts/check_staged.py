@@ -18,6 +18,8 @@ BLOCKED = [
     # build output, toolchains, local files
     "out/*", "build/*", "toolchain/*", "lifted/*", "save/*", "PLAN.md", "host/device.json", "CLAUDE.local.md",
     ".claude/settings.local.json",
+    # console automation (local development tooling only)
+    "ps4/devtools/*", "host/scripts/devloop.py", "host/scripts/build_launcher.py", "host/scripts/klog.py",
     "*.elf", "*.self", "*.prx", "*.sprx", "*.exe", "*.dll", "*.so", "*.pdb", "*.bin", "*.pkg", "*.gp4", "*.sfo",
     # game dump, containers, assets
     "dump/*", "*/exefs/*", "exefs/*", "*/romfs/*", "romfs/*", "*/objcache/*", "*/shader_cache/*",

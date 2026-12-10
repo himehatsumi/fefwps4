@@ -49,3 +49,22 @@ Memory-model questions for the runtime port. All five tests completed; nothing h
 - Direct memory: 4608 MiB total, 4574 MiB largest free; flexible 438 MiB at start.
 - The `ucontext` offsets the probe guessed for `mc_rip`/`mc_addr` are wrong (`mc_addr` read 0x246, which looks like rflags). Only crash reports need them; lazy commit needs `si_addr` alone. OpenOrbis ships no ucontext header; find the layout by dumping the raw words of a ucontext from a known fault.
 - Consequences for the runtime: lazy commit through a SIGSEGV handler is viable; heap alias views can double-map the same direct memory; host thread stacks go in direct memory; the Win32 memory shim must track protection per 16 KiB page and apply the most permissive of its four 4 KiB guest pages.
+
+## Headless boot (null GPU)
+
+### Run: 2026-12-10, PS4 Slim, FW 14.02 (GoldHEN 2.4), `d5904ce` + boot-screen autostart, saved settings, empty save
+
+Started without the settings screen, as the console's signed-in user (`sceUserServiceGetInitialUser` returned the real
+user; the pad opened). Watched for 290 s, then closed from outside.
+
+| What | Result |
+|---|---|
+| Module load | rtld, main, subsdk0-2 and sdk mapped and registered by 0.91 s; RomFS (`fefw.nup`, 252,686 files) indexed by 6.8 s |
+| Services | hid, audren (REV16, 64 voices), hwopus up by 7.8 s; account save data opened at 16.4 s (0 files: fresh save) |
+| Frames | From ~20 s, steady: 588 presents and ~3,530 command lists per 10 s (58.8 fps, median 17.0 ms, 1% low ~42 fps) |
+| GPU work | ~2,940 draws/s and ~3,350 dispatches/s skipped (no translated shaders); fences and counters written on the CPU |
+| Audio | Renderer updating at 200/s, 2 ADPCM voices playing throughout (null sink) |
+| Memory | Footprint 1.83 GB, flat from 30 s on; system RAM 2.5 GB free of 5.0 GB |
+| Stability | No crash, throw, watchdog freeze or log stall in 290 s. Log clock checked against the PC: 241.7 s over 241.9 s |
+| State | Nothing new after the save opened: same pattern as the PC title screen before a button is pressed. Not proven without video; the game has no pad input yet |
+
